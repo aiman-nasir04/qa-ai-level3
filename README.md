@@ -12,7 +12,7 @@ AI Level-3 QA capstone. This repo contains a risk-based Playwright (TypeScript) 
 | ----- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | 1     | Discovery audit, framework, smoke tests, strategy/risk/traceability, skill and agent drafts | Done                                                                                                       |
 | 2     | 24 scenarios (41 tests), API suite, integration test, GitHub Actions workflow               | Done; first CI run green ([run 1](https://github.com/aiman-nasir04/qa-ai-level3/actions/runs/47337679197)) |
-| 3     | RCA tooling, fault injection, stability evidence, scorecard, defense                        | Planned                                                                                                    |
+| 3     | RCA tooling, fault injection, stability evidence, scorecard, defense                        | In progress: RCA tool done                                                                                 |
 
 ## Prerequisites
 
@@ -42,21 +42,30 @@ Copy-Item .env.example .env   # optional; defaults work for local runs
 | `npm run report`                                    | Open the last HTML report                       |
 | `npm run verify`                                    | Type check, lint and format check (the CI gate) |
 | `npm run audit:site`                                | Read-only discovery audit of the live site      |
+| `npm run rca`                                       | Collect failure evidence and classify it (RCA)  |
+| `npm run test:rca`                                  | Unit tests for the RCA tool                     |
+| `npm run rca:schema`                                | Regenerate `docs/rca-schema.json`               |
 
 Filter by tag with `npx playwright test --grep "@AE-07"`.
 
 ## Environment variables
 
-| Variable                                                                                     | Default                          | Purpose                                                          |
-| -------------------------------------------------------------------------------------------- | -------------------------------- | ---------------------------------------------------------------- |
-| `BASE_URL`                                                                                   | `https://automationexercise.com` | Target site                                                      |
-| `PW_WORKERS`                                                                                 | `2`                              | Parallel workers (kept low out of respect for the public site)   |
-| `PW_CHANNEL`                                                                                 | —                                | Optional browser channel, for example `msedge`                   |
-| `BLOCK_ADS`                                                                                  | `true`                           | Block third-party ad and consent hosts                           |
-| `QA_RUN_ID`                                                                                  | CI run ID or a timestamp         | Prefix for unique test data                                      |
-| `AI_API_KEY`, `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_DEPLOYMENT`, `AZURE_OPENAI_API_VERSION` | —                                | Phase 3 AI RCA; without them, the deterministic fallback is used |
+| Variable                                                                                             | Default                          | Purpose                                                                                                                                                                                                                                                                                                                                                                                             |
+| ---------------------------------------------------------------------------------------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BASE_URL`                                                                                           | `https://automationexercise.com` | Target site                                                                                                                                                                                                                                                                                                                                                                                         |
+| `PW_WORKERS`                                                                                         | `2`                              | Parallel workers (kept low out of respect for the public site)                                                                                                                                                                                                                                                                                                                                      |
+| `PW_CHANNEL`                                                                                         | —                                | Optional browser channel, for example `msedge`                                                                                                                                                                                                                                                                                                                                                      |
+| `BLOCK_ADS`                                                                                          | `true`                           | Block third-party ad and consent hosts                                                                                                                                                                                                                                                                                                                                                              |
+| `QA_RUN_ID`                                                                                          | CI run ID or a timestamp         | Prefix for unique test data                                                                                                                                                                                                                                                                                                                                                                         |
+| `AI_API_KEY` (secret), `RCA_AI_PROVIDER`, `RCA_AI_MODEL`, `ANTHROPIC_WORKSPACE_ID`, `AZURE_OPENAI_*` | —                                | AI RCA. Provider `claude` (default, `claude-sonnet-5-5`), `gemini` (`gemini-3.8-flash`) or `azure`. `RCA_AI_MODEL` takes a comma-separated list: the primary model, then fallbacks used if it is overloaded. Without a key, the deterministic rules are used. On the Gemini free tier, Google may use prompts to improve its products; RCA sends only sanitized evidence from this public demo site |
 
 See [.env.example](.env.example). Never commit `.env`.
+
+## Root-cause analysis (RCA)
+
+After every CI test run, `npm run rca` reads `reports/results.json` and the failure artifacts (trace, `error-context.md` snapshot, `git diff`), and writes one record per failed or flaky test to `reports/rca/`: `rca-report.json` (validated against [docs/rca-schema.json](docs/rca-schema.json)), `rca-report.md` (also shown in the job summary) and `audit-log.jsonl`. Each record is a hypothesis with cited evidence, ranked alternatives and a confidence score, and always needs human approval. RCA never changes the job result.
+
+Run it locally after a test run with `npm run rca`. Set `RCA_AI=off` to force the deterministic rules even when the AI variables are set. Point it at another report with `RCA_RESULTS=<path>`. The rules and rubric are in [skills/rca.md](skills/rca.md).
 
 ## Structure
 
