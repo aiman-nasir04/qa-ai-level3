@@ -4,6 +4,13 @@ import { ProductsPage } from '../../src/pages/ProductsPage';
 import { ProductDetailPage } from '../../src/pages/ProductDetailPage';
 
 const SEARCH_TERM = 'top';
+const NONSENSE_TERM = 'zzqx-no-such-item';
+const CATEGORIES = [
+  { usertype: 'Women', category: 'Dress' },
+  { usertype: 'Men', category: 'Tshirts' },
+] as const;
+
+const listingKey = (p: { name: string; price: string }) => `${p.name} | ${p.price}`;
 
 function matchesSearch(product: Product, term: string): boolean {
   const needle = term.toLowerCase();
@@ -62,10 +69,109 @@ test.describe('Catalogue and search', () => {
         apiResults.length,
       );
       const uiResults = await productsPage.readListedProducts();
-      const key = (p: { name: string; price: string }) => `${p.name} | ${p.price}`;
-      expect(uiResults.map(key).sort(), '[AE-07][P0] UI results (name and price) equal API results').toEqual(
-        apiResults.map(key).sort(),
+      expect(uiResults.map(listingKey).sort(), '[AE-07][P0] UI results (name and price) equal API results').toEqual(
+        apiResults.map(listingKey).sort(),
       );
+    },
+  );
+
+  test(
+    'AE-08 N-04 a search with no matches shows no products and no error',
+    { tag: ['@P1', '@AE-08', '@negative', '@catalog'] },
+    async ({ page, api }) => {
+      const apiResults = (await api.searchProduct(NONSENSE_TERM)).as(ProductsResponseSchema).products;
+      expect(apiResults, '[AE-08][P1] API oracle returns no products for the nonsense term').toEqual([]);
+
+      const productsPage = new ProductsPage(page);
+      await productsPage.goto();
+      await productsPage.search(NONSENSE_TERM);
+
+      await expect(page, '[AE-08][P1] search is submitted').toHaveURL(/\/products\?search=zzqx-no-such-item$/);
+      await expect(productsPage.heading, '[AE-08][P1] results heading is still shown (A16)').toHaveText(
+        'Searched Products',
+      );
+      await expect(productsPage.cards, '[AE-08][P1] no product cards are listed').toHaveCount(0);
+      await expect(productsPage.searchInput, '[AE-08][P1] search box remains usable').toBeEditable();
+    },
+  );
+
+  test(
+    'AE-08 N-05 an empty search falls back to the full catalogue without error',
+    { tag: ['@P1', '@AE-08', '@negative', '@catalog'] },
+    async ({ page, api }) => {
+      const catalogue = (await api.getProductsList()).as(ProductsResponseSchema).products;
+      const productsPage = new ProductsPage(page);
+      await productsPage.goto();
+      await productsPage.search('');
+
+      // Observed behaviour (A15), not a documented requirement: an empty term lists everything.
+      await expect(page, '[AE-08][P1] empty search is submitted').toHaveURL(/\/products\?search=$/);
+      await expect(productsPage.heading, '[AE-08][P1] full listing heading (A15)').toHaveText('All Products');
+      await expect(productsPage.cards, '[AE-08][P1] the whole API catalogue is listed').toHaveCount(catalogue.length);
+    },
+  );
+
+  test(
+    'AE-09 category filtering lists exactly the API products of that category',
+    { tag: ['@P1', '@AE-09', '@catalog'] },
+    async ({ page, api }) => {
+      const catalogue = (await api.getProductsList()).as(ProductsResponseSchema).products;
+      const productsPage = new ProductsPage(page);
+      await productsPage.goto();
+
+      for (const { usertype, category } of CATEGORIES) {
+        await test.step(`${usertype} > ${category}`, async () => {
+          const expected = catalogue.filter(
+            (p) => p.category.usertype.usertype === usertype && p.category.category === category,
+          );
+          expect(expected.length, `[AE-09][P1] API has ${usertype} > ${category} products`).toBeGreaterThan(0);
+
+          await productsPage.sidebar.openCategory(usertype, category);
+
+          await expect(page, '[AE-09][P1] category page opens').toHaveURL(/\/category_products\/\d+$/);
+          await expect(productsPage.heading, '[AE-09][P1] heading names the category').toHaveText(
+            new RegExp(`^${usertype} - ${category} Products$`, 'i'),
+          );
+          await expect(productsPage.cards, '[AE-09][P1] card count equals API count').toHaveCount(expected.length);
+          const listed = await productsPage.readListedProducts();
+          expect(listed.map(listingKey).sort(), '[AE-09][P1] listed products equal the API category').toEqual(
+            expected.map(listingKey).sort(),
+          );
+        });
+      }
+    },
+  );
+
+  test(
+    'AE-10 brand filtering lists exactly the API products of each brand',
+    { tag: ['@P1', '@AE-10', '@catalog'] },
+    async ({ page, api }) => {
+      const catalogue = (await api.getProductsList()).as(ProductsResponseSchema).products;
+      const productsPage = new ProductsPage(page);
+      await productsPage.goto();
+      const brands = await productsPage.sidebar.readBrands();
+      expect(brands.length, '[AE-10][P1] sidebar lists brands').toBeGreaterThan(0);
+
+      for (const brand of brands) {
+        await test.step(brand.name, async () => {
+          const expected = catalogue.filter((p) => p.brand === brand.name);
+
+          await productsPage.sidebar.brandLink(brand.name).click();
+
+          await expect(productsPage.heading, '[AE-10][P1] heading names the brand').toHaveText(
+            `Brand - ${brand.name} Products`,
+            { ignoreCase: true },
+          );
+          await expect(productsPage.cards, '[AE-10][P1] card count equals the sidebar count').toHaveCount(brand.count);
+          expect(brand.count, `[AE-10][P1] sidebar count for ${brand.name} equals API product count`).toBe(
+            expected.length,
+          );
+          const listed = await productsPage.readListedProducts();
+          expect(listed.map(listingKey).sort(), '[AE-10][P1] listed products equal the API brand').toEqual(
+            expected.map(listingKey).sort(),
+          );
+        });
+      }
     },
   );
 });
