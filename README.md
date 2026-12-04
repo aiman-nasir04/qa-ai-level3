@@ -2,15 +2,17 @@
 
 AI Level-3 QA capstone. This repo contains a risk-based Playwright (TypeScript) test suite for <https://automationexercise.com>, covering the UI, the API and an integration check. It also includes an agentic root-cause-analysis (RCA) pipeline, with a human reviewer in the loop.
 
-> Repository owner: [aiman-nasir04](https://github.com/aiman-nasir04). CI badge and run links will be added after the first push.
+> [![Playwright QA](https://github.com/aiman-nasir04/qa-ai-level3/actions/workflows/playwright.yml/badge.svg)](https://github.com/aiman-nasir04/qa-ai-level3/actions/workflows/playwright.yml)
+
+> Repository owner: [aiman-nasir04](https://github.com/aiman-nasir04). CI run links: [CI evidence](docs/evidence/ci-runs.md).
 
 ## Status
 
-| Phase | Scope                                                                                       | State                                       |
-| ----- | ------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| 1     | Discovery audit, framework, smoke tests, strategy/risk/traceability, skill and agent drafts | Done                                        |
-| 2     | 24 scenarios (41 tests), API suite, integration test, GitHub Actions workflow               | Done locally; CI run pending the first push |
-| 3     | RCA tooling, fault injection, stability evidence, scorecard, defense                        | Planned                                     |
+| Phase | Scope                                                                                       | State                                                                                                      |
+| ----- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| 1     | Discovery audit, framework, smoke tests, strategy/risk/traceability, skill and agent drafts | Done                                                                                                       |
+| 2     | 24 scenarios (41 tests), API suite, integration test, GitHub Actions workflow               | Done; first CI run green ([run 1](https://github.com/aiman-nasir04/qa-ai-level3/actions/runs/47337679197)) |
+| 3     | RCA tooling, fault injection, stability evidence, scorecard, defense                        | Planned                                                                                                    |
 
 ## Prerequisites
 
@@ -96,3 +98,4 @@ All accounts use generated `@example.test` addresses. Each account is tracked **
 - [Site audit](docs/discovery/site-audit-report.md)
 - [Phase 1 smoke stability evidence](docs/evidence/phase1-smoke-stability.md)
 - [Phase 2 full-suite evidence](docs/evidence/phase2-local-run.md)
+- [CI run evidence](docs/evidence/ci-runs.md)

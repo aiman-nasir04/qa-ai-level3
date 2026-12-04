@@ -56,4 +56,4 @@ Each failed attempt was checked against its failure snapshot (`error-context.md`
 - The suite has no unexplained failures. Every failed attempt is tied to site-side HTTP 5xx evidence.
 - **Residual risk:** the public site's intermittent 5xx responses can defeat one retry (run 3, AE-15, both attempts). The 3-run repeatability gate in CI (Phase 3) may therefore show `ENVIRONMENT_OR_NETWORK` failures. The plan is to report them through RCA, with this evidence, rather than to hide them with more retries.
 
-> This is local evidence. The CI runs and their GitHub Actions links are recorded in Phase 3.
+> This is local evidence. The CI runs and their GitHub Actions links are recorded in [ci-runs.md](ci-runs.md).
