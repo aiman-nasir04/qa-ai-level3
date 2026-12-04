@@ -2,7 +2,7 @@
 
 AI Level-3 QA capstone. This repo contains a risk-based Playwright (TypeScript) test suite for <https://automationexercise.com>, covering the UI, the API and an integration check. It also includes an agentic root-cause-analysis (RCA) pipeline, with a human reviewer in the loop.
 
-> Repository owner: `<github-owner>` (to be confirmed). CI badge and run links will be added after the first push.
+> Repository owner: [aiman-nasir04](https://github.com/aiman-nasir04). CI badge and run links will be added after the first push.
 
 ## Status
 
