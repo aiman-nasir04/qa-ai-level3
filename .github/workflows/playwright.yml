@@ -45,6 +45,9 @@ jobs:
       PW_WORKERS: '2'
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Full history so RCA can diff the change under test against its base.
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -66,7 +69,21 @@ jobs:
             npx playwright test
           fi
 
-      # RCA steps (tools/rca) are added in Phase 3 and will consume reports/results.json.
+      - name: RCA - collect failure evidence
+        if: always()
+        continue-on-error: true
+        run: npm run rca:collect
+
+      - name: RCA - classify failures
+        if: always()
+        continue-on-error: true
+        env:
+          # Optional. Without these, RCA runs the deterministic rules only.
+          AI_API_KEY: ${{ secrets.AI_API_KEY }}
+          AZURE_OPENAI_ENDPOINT: ${{ vars.AZURE_OPENAI_ENDPOINT }}
+          AZURE_OPENAI_DEPLOYMENT: ${{ vars.AZURE_OPENAI_DEPLOYMENT }}
+          AZURE_OPENAI_API_VERSION: ${{ vars.AZURE_OPENAI_API_VERSION }}
+        run: npm run rca:analyze
 
       - name: Upload HTML report
         if: always()

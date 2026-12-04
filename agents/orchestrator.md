@@ -1,6 +1,6 @@
 # Agent Orchestrator
 
-> Draft v0.1 (Phase 1). This defines **when** each skill runs, what each agent may touch, how work is handed over, the budgets and the stop conditions. It will be implemented step by step: deterministic steps in CI (Phase 2–3), and AI steps behind `AI_API_KEY` (Azure OpenAI), with a model-free fallback.
+> v1.0 (Phase 3). This defines **when** each skill runs, what each agent may touch, how work is handed over, the budgets and the stop conditions. The execution orchestrator and the RCA agent are implemented in [`.github/workflows/playwright.yml`](../.github/workflows/playwright.yml) and [`tools/rca/`](../tools/rca/). The AI step runs only when `AI_API_KEY`, `AZURE_OPENAI_ENDPOINT` and `AZURE_OPENAI_DEPLOYMENT` are set (and `RCA_AI` is not `off`); otherwise the deterministic rules produce every record. The test-design, authoring, repair and reporting agents are run by a person with an AI assistant, and their decisions are logged in `docs/ai-evidence/`.
 
 ## 1. Agents and responsibilities
 
@@ -75,7 +75,7 @@ Every agent action is appended to `reports/rca/audit-log.jsonl`:
   "ts": "ISO-8601",
   "run_id": "…",
   "agent": "rca",
-  "action": "model_call|rule_classify|skip|escalate",
+  "action": "rule_classify|model_call|fallback|skip|escalate",
   "input_hash": "sha256",
   "model": "azure:<deployment>|none",
   "tokens_in": 0,
