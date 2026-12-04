@@ -15,6 +15,8 @@ export interface AiConfig {
   provider: AiProvider;
   /** Model id (Claude, Gemini) or Azure deployment name; recorded in generated_by and the audit log. */
   model: string;
+  /** Tried in order when the previous model is still overloaded (429/5xx/timeout) after its retries. */
+  fallbackModels: string[];
   url: string;
   apiKey: string;
   timeoutMs: number;
@@ -23,14 +25,30 @@ export interface AiConfig {
 }
 
 export const PROMPT_TOKEN_BUDGET = 8000;
-export const DEFAULT_MODELS = { claude: 'claude-sonnet-5-5', gemini: 'gemini-3.8-flash' } as const;
+/** First entry is the primary model; the rest are fallbacks used only when the one before is overloaded. */
+export const DEFAULT_MODELS = {
+  claude: ['claude-sonnet-5-5', 'claude-haiku-5-5'],
+  gemini: ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'],
+} as const;
+
+function modelList(
+  value: string | undefined,
+  defaults: readonly string[],
+): { model: string; fallbackModels: string[] } {
+  const list = (value ?? '')
+    .split(',')
+    .map((m) => m.trim())
+    .filter(Boolean);
+  const [model, ...fallbackModels] = list.length ? list : defaults;
+  return { model: model!, fallbackModels };
+}
 const CLAUDE_URL = 'https://api.anthropic.com/v1/messages';
 const CLAUDE_API_VERSION = '2026-10-21';
 const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
 
 /**
  * RCA_AI_PROVIDER selects claude, gemini or azure. When unset, azure is used if AZURE_OPENAI_ENDPOINT is set, otherwise claude.
- * RCA_AI_MODEL overrides the default model. Returns null (rules only) when RCA_AI=off, the key is missing,
+ * RCA_AI_MODEL overrides the default models as a comma-separated list (primary first, then fallbacks). Returns null (rules only) when RCA_AI=off, the key is missing,
  * or the provider settings are incomplete.
  */
 export function aiConfigFromEnv(env: NodeJS.ProcessEnv): AiConfig | null {
@@ -42,7 +60,7 @@ export function aiConfigFromEnv(env: NodeJS.ProcessEnv): AiConfig | null {
   if (provider === 'claude') {
     return {
       provider,
-      model: env.RCA_AI_MODEL || DEFAULT_MODELS.claude,
+      ...modelList(env.RCA_AI_MODEL, DEFAULT_MODELS.claude),
       url: CLAUDE_URL,
       apiKey,
       timeoutMs,
@@ -50,7 +68,7 @@ export function aiConfigFromEnv(env: NodeJS.ProcessEnv): AiConfig | null {
     };
   }
   if (provider === 'gemini') {
-    return { provider, model: env.RCA_AI_MODEL || DEFAULT_MODELS.gemini, url: GEMINI_URL, apiKey, timeoutMs };
+    return { provider, ...modelList(env.RCA_AI_MODEL, DEFAULT_MODELS.gemini), url: GEMINI_URL, apiKey, timeoutMs };
   }
   if (provider === 'azure') {
     const { AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_DEPLOYMENT } = env;
@@ -59,6 +77,7 @@ export function aiConfigFromEnv(env: NodeJS.ProcessEnv): AiConfig | null {
     return {
       provider,
       model: AZURE_OPENAI_DEPLOYMENT,
+      fallbackModels: [],
       url: `${AZURE_OPENAI_ENDPOINT.replace(/\/+$/, '')}/openai/deployments/${encodeURIComponent(AZURE_OPENAI_DEPLOYMENT)}/chat/completions?api-version=${encodeURIComponent(apiVersion)}`,
       apiKey,
       timeoutMs,
@@ -72,7 +91,11 @@ export function aiConfigFromEnv(env: NodeJS.ProcessEnv): AiConfig | null {
  * Claude API 2026-10-21 rejects temperature/top_p/top_k, so none are sent.
  * Gemini 3+ always reasons, so it gets no output cap (thinking tokens would count) and low effort.
  */
-export function buildRequest(cfg: AiConfig, evidence: string): { url: string; init: RequestInit } {
+export function buildRequest(
+  cfg: AiConfig,
+  evidence: string,
+  model: string = cfg.model,
+): { url: string; init: RequestInit } {
   let headers: Record<string, string>;
   let body: unknown;
   if (cfg.provider === 'claude') {
@@ -82,7 +105,7 @@ export function buildRequest(cfg: AiConfig, evidence: string): { url: string; in
       ...(cfg.workspaceId ? { 'anthropic-workspace-id': cfg.workspaceId } : {}),
     };
     body = {
-      model: cfg.model,
+      model,
       max_tokens: 2000,
       system: SYSTEM_RULES,
       messages: [{ role: 'user', content: evidence }],
@@ -95,7 +118,7 @@ export function buildRequest(cfg: AiConfig, evidence: string): { url: string; in
     headers = cfg.provider === 'gemini' ? { authorization: `Bearer ${cfg.apiKey}` } : { 'api-key': cfg.apiKey };
     body =
       cfg.provider === 'gemini'
-        ? { model: cfg.model, messages, reasoning_effort: 'low' }
+        ? { model, messages, reasoning_effort: 'low' }
         : { messages, temperature: 0, max_tokens: 900, response_format: { type: 'json_object' } };
   }
   return {
@@ -190,6 +213,8 @@ export function hashInput(text: string): string {
 }
 
 export interface ModelResult {
+  /** The model that produced this result (the last one tried on failure). */
+  model: string;
   verdict: AiVerdict | null;
   error: string | null;
   tokens_in: number | null;
@@ -241,40 +266,65 @@ function retryDelay(res: Response | null, attempt: number): number {
   return BACKOFF_MS[attempt - 1] ?? BACKOFF_MS[BACKOFF_MS.length - 1]!;
 }
 
-/** Calls the model with up to MAX_ATTEMPTS tries on 429, 5xx or timeout (transient overloads are common on free tiers). */
+/**
+ * Calls the primary model with up to MAX_ATTEMPTS tries on 429, 5xx or timeout (overloads are common on free tiers).
+ * If it is still overloaded, each fallback model gets the same treatment, unless the caller's deadline has passed.
+ * Any other error stops immediately.
+ */
 export async function callModel(
   cfg: AiConfig,
   evidence: string,
   fetchImpl: Fetch = fetch,
   sleep: Sleep = defaultSleep,
+  deadline: number = Infinity,
 ): Promise<ModelResult> {
-  const { url, init } = buildRequest(cfg, evidence);
   const started = Date.now();
-  let lastError = 'unknown error';
-  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-    try {
-      const res = await fetchImpl(url, { ...init, signal: AbortSignal.timeout(cfg.timeoutMs) });
-      if (res.status === 429 || res.status >= 500) {
-        lastError = `${await httpError(res)} (after ${attempt} attempt${attempt > 1 ? 's' : ''})`;
-        if (attempt < MAX_ATTEMPTS) await sleep(retryDelay(res, attempt));
-        continue;
-      }
-      if (!res.ok)
-        return {
-          verdict: null,
-          error: await httpError(res),
-          tokens_in: null,
-          tokens_out: null,
-          latency_ms: Date.now() - started,
-        };
-      const { text, tokens_in, tokens_out } = readResponse(cfg, (await res.json()) as ProviderResponse);
-      return { ...parseVerdict(text), tokens_in, tokens_out, latency_ms: Date.now() - started };
-    } catch (e) {
-      lastError = (e as Error).name === 'TimeoutError' ? 'timeout' : (e as Error).message;
-      if (attempt < MAX_ATTEMPTS) await sleep(retryDelay(null, attempt));
+  const errors: string[] = [];
+  const models = [cfg.model, ...cfg.fallbackModels];
+  for (const model of models) {
+    if (errors.length && Date.now() > deadline) {
+      errors.push(`${model}: skipped, AI wall-time budget reached`);
+      return failure(model, errors, started);
     }
+    const { url, init } = buildRequest(cfg, evidence, model);
+    let lastError = 'unknown error';
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+      try {
+        const res = await fetchImpl(url, { ...init, signal: AbortSignal.timeout(cfg.timeoutMs) });
+        if (res.status === 429 || res.status >= 500) {
+          lastError = `${await httpError(res)} (after ${attempt} attempt${attempt > 1 ? 's' : ''})`;
+          if (attempt < MAX_ATTEMPTS) await sleep(retryDelay(res, attempt));
+          continue;
+        }
+        if (!res.ok) {
+          errors.push(label(models, model, await httpError(res)));
+          return failure(model, errors, started);
+        }
+        const { text, tokens_in, tokens_out } = readResponse(cfg, (await res.json()) as ProviderResponse);
+        return { model, ...parseVerdict(text), tokens_in, tokens_out, latency_ms: Date.now() - started };
+      } catch (e) {
+        lastError = (e as Error).name === 'TimeoutError' ? 'timeout' : (e as Error).message;
+        if (attempt < MAX_ATTEMPTS) await sleep(retryDelay(null, attempt));
+      }
+    }
+    errors.push(label(models, model, lastError));
   }
-  return { verdict: null, error: lastError, tokens_in: null, tokens_out: null, latency_ms: Date.now() - started };
+  return failure(models[models.length - 1]!, errors, started);
+}
+
+function label(models: string[], model: string, error: string): string {
+  return models.length > 1 ? `${model}: ${error}` : error;
+}
+
+function failure(model: string, errors: string[], started: number): ModelResult {
+  return {
+    model,
+    verdict: null,
+    error: errors.join(' | '),
+    tokens_in: null,
+    tokens_out: null,
+    latency_ms: Date.now() - started,
+  };
 }
 
 /**

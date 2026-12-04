@@ -162,8 +162,8 @@ export async function analyze(
         continue;
       }
       calls++;
-      const res = await callModel(cfg, evidence, fetchImpl);
-      const model = `${cfg.provider}:${cfg.model}`;
+      const res = await callModel(cfg, evidence, fetchImpl, undefined, deadline);
+      const model = `${cfg.provider}:${res.model}`;
       if (!res.verdict) {
         mode = 'fallback';
         log({

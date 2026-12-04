@@ -295,6 +295,7 @@ describe('AI provider configuration', () => {
     const cfg = aiConfigFromEnv({ AI_API_KEY: 'secret', ANTHROPIC_WORKSPACE_ID: 'wrkspc_1' })!;
     assert.equal(cfg.provider, 'claude');
     assert.equal(cfg.model, 'claude-sonnet-5-5');
+    assert.deepEqual(cfg.fallbackModels, ['claude-haiku-5-5']);
     const { url, init } = buildRequest(cfg, 'evidence');
     assert.equal(url, 'https://api.anthropic.com/v1/messages');
     const headers = init.headers as Record<string, string>;
@@ -359,7 +360,8 @@ describe('AI provider configuration', () => {
     assert.match(res.error ?? '', /schema validation failed/);
   });
   it('gives up after three attempts and keeps the provider error text, without retrying a 4xx', async () => {
-    const cfg = aiConfigFromEnv({ AI_API_KEY: 'k', RCA_AI_PROVIDER: 'gemini' })!;
+    const cfg = aiConfigFromEnv({ AI_API_KEY: 'k', RCA_AI_PROVIDER: 'gemini', RCA_AI_MODEL: 'gemini-x' })!;
+    assert.deepEqual(cfg.fallbackModels, []);
     let calls = 0;
     const overloaded = (async () => {
       calls++;
@@ -380,6 +382,35 @@ describe('AI provider configuration', () => {
     }) as typeof fetch;
     assert.match((await callModel(cfg, 'evidence', badModel, async () => {})).error ?? '', /HTTP 404: model not found/);
     assert.equal(calls, 1);
+  });
+  it('falls back to the next model when the primary stays overloaded (real Gemini "high demand" in CI run 47381113442)', async () => {
+    const cfg = aiConfigFromEnv({ AI_API_KEY: 'k', RCA_AI_PROVIDER: 'gemini' })!;
+    assert.deepEqual(
+      [cfg.model, ...cfg.fallbackModels],
+      ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'],
+    );
+    const asked: string[] = [];
+    const fake = (async (_url: string, init: RequestInit) => {
+      const { model } = JSON.parse(init.body as string);
+      asked.push(model);
+      return model === 'gemini-3.8-flash'
+        ? new Response('This model is currently experiencing high demand.', { status: 503 })
+        : new Response(JSON.stringify({ choices: [{ message: { content: '{"x":1}' } }] }), { status: 200 });
+    }) as typeof fetch;
+    const res = await callModel(cfg, 'evidence', fake, async () => {});
+    assert.deepEqual(asked, ['gemini-3.8-flash', 'gemini-3.8-flash', 'gemini-3.8-flash', 'gemini-3.6-flash']);
+    assert.equal(res.model, 'gemini-3.6-flash');
+    assert.match(res.error ?? '', /schema validation failed/);
+
+    asked.length = 0;
+    const late = await callModel(cfg, 'evidence', fake, async () => {}, Date.now() - 1);
+    assert.equal(asked.length, 3);
+    assert.match(late.error ?? '', /gemini-3.6-flash: skipped, AI wall-time budget reached/);
+  });
+  it('reads a comma-separated RCA_AI_MODEL as primary plus fallbacks', () => {
+    const cfg = aiConfigFromEnv({ AI_API_KEY: 'k', RCA_AI_PROVIDER: 'gemini', RCA_AI_MODEL: ' a , b ,' })!;
+    assert.equal(cfg.model, 'a');
+    assert.deepEqual(cfg.fallbackModels, ['b']);
   });
   it('returns null for incomplete Azure settings or an unknown provider', () => {
     assert.equal(aiConfigFromEnv({ AI_API_KEY: 'k', RCA_AI_PROVIDER: 'azure' }), null);
@@ -403,6 +434,7 @@ describe('analyze: end to end with a fake model', () => {
   const cfg: AiConfig = {
     provider: 'gemini',
     model: 'gemini-test',
+    fallbackModels: [],
     url: 'https://example.invalid',
     apiKey: 'k',
     timeoutMs: 1000,
