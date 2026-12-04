@@ -1,0 +1,95 @@
+name: Playwright QA
+
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      grep:
+        description: 'Optional tag filter, e.g. @P0 or @smoke (empty = full suite)'
+        required: false
+        default: ''
+  schedule:
+    # Nightly run against the live site (UTC).
+    - cron: '0 0 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: playwright-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Typecheck, lint, format
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run verify
+
+  test:
+    name: Playwright tests
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      CI: 'true'
+      BASE_URL: https://automationexercise.com
+      BLOCK_ADS: 'true'
+      PW_WORKERS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run tests
+        id: tests
+        continue-on-error: true
+        env:
+          # Passed via env, never interpolated into the script, so input text cannot inject shell.
+          GREP: ${{ github.event.inputs.grep }}
+        run: |
+          if [ -n "$GREP" ]; then
+            npx playwright test --grep "$GREP"
+          else
+            npx playwright test
+          fi
+
+      # RCA steps (tools/rca) are added in Phase 3 and will consume reports/results.json.
+
+      - name: Upload HTML report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-${{ github.run_id }}-${{ github.run_attempt }}
+          path: playwright-report/
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Upload machine-readable results and failure artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            reports/
+            test-results/
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Fail the job if tests failed
+        if: steps.tests.outcome == 'failure'
+        run: |
+          echo "::error::Playwright tests failed. See the uploaded report and test-results artifacts."
+          exit 1
