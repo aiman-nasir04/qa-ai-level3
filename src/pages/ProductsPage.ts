@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { BasePage } from './BasePage';
+import { CartModal } from './components/CartModal';
 
 export interface ListedProduct {
   name: string;
@@ -12,6 +13,7 @@ export class ProductsPage extends BasePage {
   readonly searchInput: Locator;
   readonly searchButton: Locator;
   readonly cards: Locator;
+  readonly cartModal: CartModal;
 
   constructor(page: Page) {
     super(page, '/products');
@@ -20,6 +22,7 @@ export class ProductsPage extends BasePage {
     this.searchButton = page.locator('#submit_search');
     // Each card repeats name/price in a hover overlay, so read from `.productinfo` only.
     this.cards = page.locator('.features_items .product-image-wrapper');
+    this.cartModal = new CartModal(page);
   }
 
   async search(term: string): Promise<void> {
@@ -41,5 +44,12 @@ export class ProductsPage extends BasePage {
 
   async openProduct(productName: string): Promise<void> {
     await this.card(productName).getByRole('link', { name: 'View Product' }).click();
+  }
+
+  /** Adds from the listing card. The button is an `<a>` without href, so it has no link role. */
+  async addToCart(productName: string): Promise<void> {
+    await this.waitForPageScripts();
+    await this.card(productName).locator('.productinfo').getByText('Add to cart').click();
+    await this.cartModal.root.waitFor({ state: 'visible' });
   }
 }

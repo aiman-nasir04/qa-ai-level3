@@ -8,6 +8,7 @@ import { blockThirdPartyAds } from './adBlock';
 
 /** Per-worker sequence so each generated user in a worker is distinct. */
 let userSequence = 0;
+const CLEANUP_ATTEMPTS = 3;
 
 export interface UserFactory {
   /** Builds unique, unregistered user data. Call `cleanup.trackAccount` if the test registers it. */
@@ -50,15 +51,21 @@ export const test = base.extend<Fixtures>({
     await use({ trackAccount: (user) => accounts.push({ email: user.email, password: user.password }) });
 
     for (const account of accounts) {
-      let status: string;
-      try {
-        const response = await api.deleteAccount(account.email, account.password);
-        if (response.responseCode === 200) status = 'deleted';
-        else if (response.responseCode === 404) status = 'already-absent';
-        else status = `unexpected responseCode ${response.responseCode}: ${response.message ?? ''}`;
-      } catch (error) {
-        status = `error: ${(error as Error).message}`;
+      let status = 'not attempted';
+      // Teardown retries only transient failures (heavy-load 503 page, network), never business codes (A22).
+      for (let attempt = 1; attempt <= CLEANUP_ATTEMPTS; attempt++) {
+        try {
+          const response = await api.deleteAccount(account.email, account.password);
+          if (response.responseCode === 200) status = 'deleted';
+          else if (response.responseCode === 404) status = 'already-absent';
+          else status = `unexpected responseCode ${response.responseCode}: ${response.message ?? ''}`;
+          break;
+        } catch (error) {
+          status = `error after ${attempt} attempt(s): ${(error as Error).message}`;
+          if (attempt < CLEANUP_ATTEMPTS) await new Promise((resolve) => setTimeout(resolve, attempt * 2_000));
+        }
       }
+      if (status !== 'deleted' && status !== 'already-absent') status = `LEAKED - ${status}`;
       // Logged as an annotation so cleanup evidence is visible in HTML/JSON reports. No passwords are logged.
       testInfo.annotations.push({ type: 'cleanup', description: `${account.email} -> ${status}` });
     }

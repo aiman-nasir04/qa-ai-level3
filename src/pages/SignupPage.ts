@@ -14,7 +14,8 @@ export class SignupPage extends BasePage {
   }
 
   async fillAccountInformation(user: UserAccount): Promise<void> {
-    await this.page.getByRole('radio', { name: user.title, exact: true }).check();
+    // Radio labels are "Mr." / "Mrs."; the API stores the title without the full stop.
+    await this.page.getByRole('radio', { name: `${user.title}.`, exact: true }).check();
     await this.page.getByTestId('password').fill(user.password);
     await this.page.getByTestId('days').selectOption(String(user.birthDay));
     await this.page.getByTestId('months').selectOption(String(user.birthMonth));
