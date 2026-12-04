@@ -6,11 +6,11 @@ AI Level-3 QA capstone. This repo contains a risk-based Playwright (TypeScript) 
 
 ## Status
 
-| Phase | Scope                                                                                       | State   |
-| ----- | ------------------------------------------------------------------------------------------- | ------- |
-| 1     | Discovery audit, framework, smoke tests, strategy/risk/traceability, skill and agent drafts | Done    |
-| 2     | 24 scenarios, API suite, integration test, GitHub Actions CI                                | Planned |
-| 3     | RCA tooling, fault injection, stability evidence, scorecard, defense                        | Planned |
+| Phase | Scope                                                                                       | State                                       |
+| ----- | ------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| 1     | Discovery audit, framework, smoke tests, strategy/risk/traceability, skill and agent drafts | Done                                        |
+| 2     | 24 scenarios (41 tests), API suite, integration test, GitHub Actions workflow               | Done locally; CI run pending the first push |
+| 3     | RCA tooling, fault injection, stability evidence, scorecard, defense                        | Planned                                     |
 
 ## Prerequisites
 
@@ -66,6 +66,7 @@ src/fixtures/  test/expect with ad blocking, user factory, guaranteed account cl
 src/data/      deterministic test-data factory
 tests/ui|api|integration/
 tools/audit/   discovery script;  tools/rca/  RCA pipeline (Phase 3)
+.github/       workflows/playwright.yml: PR, manual and nightly runs, artefact upload
 skills/        test-design, playwright, rca, review skill contracts
 agents/        orchestrator: agents, tool allowlist, budgets, stop conditions
 docs/          strategy, risk matrix, assumptions, traceability, evidence
@@ -73,17 +74,18 @@ docs/          strategy, risk matrix, assumptions, traceability, evidence
 
 ## Tags
 
-`@smoke @P0 @P1 @P2 @AE-xx @API-xx @negative` plus one area tag: `@auth @catalog @cart @checkout @ancillary @api`.
+`@smoke @P0 @P1 @P2 @AE-xx @API-xx @negative` plus one area tag: `@auth @catalog @cart @checkout @ancillary @api @integration`; `@journey` marks the AE-15 end-to-end flow.
 
 ## Test data and cleanup
 
-All accounts use generated `@example.test` addresses. Each account is tracked **before** it is created and deleted through API 12 in teardown, even when a test fails. The outcome is recorded as a `cleanup` annotation. Only the documented dummy test card is used.
+All accounts use generated `@example.test` addresses. Each account is tracked **before** it is created and deleted through API 12 in teardown, even when a test fails. The outcome is recorded as a `cleanup` annotation. Transient errors (such as the site's HTTP 503 heavy-load page) are retried up to 3 times, and any account still not removed is annotated `LEAKED`. Only the documented dummy test card is used.
 
 ## Known limitations
 
 - The public site is shared and unauthenticated. Its data and ads can change without notice (see [docs/risk-matrix.md](docs/risk-matrix.md)).
 - The APIs return HTTP 200 for most outcomes; the real result is the body's `responseCode` (see [docs/assumptions-log.md](docs/assumptions-log.md)).
 - Every page logs "Mixed Content" console errors. These are treated as known noise.
+- The site intermittently returns HTTP 5xx, including a "heavy load (queue full)" page. CI keeps one retry; remaining failures of this kind are classified as environment issues, with evidence, in [Phase 2 evidence](docs/evidence/phase2-local-run.md).
 
 ## Documentation
 
@@ -93,3 +95,4 @@ All accounts use generated `@example.test` addresses. Each account is tracked **
 - [Traceability](docs/traceability.md)
 - [Site audit](docs/discovery/site-audit-report.md)
 - [Phase 1 smoke stability evidence](docs/evidence/phase1-smoke-stability.md)
+- [Phase 2 full-suite evidence](docs/evidence/phase2-local-run.md)
