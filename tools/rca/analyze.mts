@@ -22,6 +22,7 @@ import { renderMarkdown } from './report.mts';
 import { RcaReport, type RcaRecord } from './schema.mts';
 
 export const MAX_MODEL_CALLS = 10;
+export const AI_WALL_TIME_MS = 240_000;
 
 export interface AuditEntry {
   ts: string;
@@ -80,10 +81,26 @@ export async function analyze(
       .map((r, i) => i)
       .sort((a, b) => SEVERITY_ORDER[records[a]!.severity] - SEVERITY_ORDER[records[b]!.severity]);
     let calls = 0;
+    // Retries and backoff must not push the RCA stage past its wall-time budget (agents/orchestrator.md section 4).
+    const deadline = Date.now() + AI_WALL_TIME_MS;
     for (const i of order) {
       const f = bundle.failures[i]!;
       const rule = records[i]!;
       const ref = `rca-report.json#/records/${i}`;
+      if (Date.now() > deadline) {
+        log({
+          action: 'skip',
+          scenario_id: f.scenario_id,
+          input_hash: null,
+          model: 'none',
+          tokens_in: null,
+          tokens_out: null,
+          latency_ms: null,
+          output_ref: ref,
+          note: `AI wall-time budget (${AI_WALL_TIME_MS / 1000}s) exhausted; deterministic record kept`,
+        });
+        continue;
+      }
       if (calls >= MAX_MODEL_CALLS) {
         log({
           action: 'skip',

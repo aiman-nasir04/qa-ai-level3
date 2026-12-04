@@ -221,23 +221,48 @@ export function parseVerdict(content: string): { verdict: AiVerdict | null; erro
 }
 
 type Fetch = typeof fetch;
+type Sleep = (ms: number) => Promise<void>;
 
-export async function callModel(cfg: AiConfig, evidence: string, fetchImpl: Fetch = fetch): Promise<ModelResult> {
+export const MAX_ATTEMPTS = 3;
+const BACKOFF_MS = [3_000, 8_000];
+const MAX_RETRY_AFTER_MS = 20_000;
+const defaultSleep: Sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Provider error bodies explain overloads, bad model names or keys; keep a short, redacted excerpt for the audit log. */
+async function httpError(res: Response): Promise<string> {
+  const body = await res.text().catch(() => '');
+  return `HTTP ${res.status}: ${redact(truncate(body.replace(/\s+/g, ' '), 200))}`;
+}
+
+/** Waits before a retry: the provider's Retry-After (capped) if given, otherwise a fixed backoff. */
+function retryDelay(res: Response | null, attempt: number): number {
+  const header = Number(res?.headers.get('retry-after'));
+  if (Number.isFinite(header) && header > 0) return Math.min(header * 1000, MAX_RETRY_AFTER_MS);
+  return BACKOFF_MS[attempt - 1] ?? BACKOFF_MS[BACKOFF_MS.length - 1]!;
+}
+
+/** Calls the model with up to MAX_ATTEMPTS tries on 429, 5xx or timeout (transient overloads are common on free tiers). */
+export async function callModel(
+  cfg: AiConfig,
+  evidence: string,
+  fetchImpl: Fetch = fetch,
+  sleep: Sleep = defaultSleep,
+): Promise<ModelResult> {
   const { url, init } = buildRequest(cfg, evidence);
   const started = Date.now();
   let lastError = 'unknown error';
-  for (let attempt = 1; attempt <= 2; attempt++) {
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     try {
       const res = await fetchImpl(url, { ...init, signal: AbortSignal.timeout(cfg.timeoutMs) });
       if (res.status === 429 || res.status >= 500) {
-        lastError = `HTTP ${res.status}`;
+        lastError = `${await httpError(res)} (after ${attempt} attempt${attempt > 1 ? 's' : ''})`;
+        if (attempt < MAX_ATTEMPTS) await sleep(retryDelay(res, attempt));
         continue;
       }
       if (!res.ok)
         return {
           verdict: null,
-          // Provider error bodies explain bad model names or keys; keep a short, redacted excerpt for the audit log.
-          error: `HTTP ${res.status}: ${redact(truncate((await res.text().catch(() => '')).replace(/\s+/g, ' '), 200))}`,
+          error: await httpError(res),
           tokens_in: null,
           tokens_out: null,
           latency_ms: Date.now() - started,
@@ -246,6 +271,7 @@ export async function callModel(cfg: AiConfig, evidence: string, fetchImpl: Fetc
       return { ...parseVerdict(text), tokens_in, tokens_out, latency_ms: Date.now() - started };
     } catch (e) {
       lastError = (e as Error).name === 'TimeoutError' ? 'timeout' : (e as Error).message;
+      if (attempt < MAX_ATTEMPTS) await sleep(retryDelay(null, attempt));
     }
   }
   return { verdict: null, error: lastError, tokens_in: null, tokens_out: null, latency_ms: Date.now() - started };

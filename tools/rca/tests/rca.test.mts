@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { type AiConfig, aiConfigFromEnv, buildRequest, mergeVerdict, parseVerdict, readResponse } from '../ai.mts';
+import {
+  type AiConfig,
+  aiConfigFromEnv,
+  buildRequest,
+  callModel,
+  mergeVerdict,
+  parseVerdict,
+  readResponse,
+} from '../ai.mts';
 import { analyze } from '../analyze.mts';
 import { classify, type ClassifyContext } from '../classify.mts';
 import {
@@ -333,6 +341,45 @@ describe('AI provider configuration', () => {
     );
     assert.equal((init.headers as Record<string, string>)['api-key'], 'secret');
     assert.deepEqual(JSON.parse(init.body as string).response_format, { type: 'json_object' });
+  });
+  it('retries a transient 503 with backoff and then uses the reply (real Gemini overload in CI run 47379764232)', async () => {
+    const cfg = aiConfigFromEnv({ AI_API_KEY: 'k', RCA_AI_PROVIDER: 'gemini' })!;
+    const statuses = [503, 200];
+    const waits: number[] = [];
+    const fake = (async () => {
+      const status = statuses.shift()!;
+      return status === 200
+        ? new Response(JSON.stringify({ choices: [{ message: { content: '{"x":1}' } }] }), { status })
+        : new Response('{"error":{"message":"The model is overloaded. Please try again later."}}', { status });
+    }) as typeof fetch;
+    const res = await callModel(cfg, 'evidence', fake, async (ms) => {
+      waits.push(ms);
+    });
+    assert.deepEqual(waits, [3000]);
+    assert.match(res.error ?? '', /schema validation failed/);
+  });
+  it('gives up after three attempts and keeps the provider error text, without retrying a 4xx', async () => {
+    const cfg = aiConfigFromEnv({ AI_API_KEY: 'k', RCA_AI_PROVIDER: 'gemini' })!;
+    let calls = 0;
+    const overloaded = (async () => {
+      calls++;
+      return new Response('model is overloaded', { status: 503, headers: { 'retry-after': '60' } });
+    }) as typeof fetch;
+    const waits: number[] = [];
+    const res = await callModel(cfg, 'evidence', overloaded, async (ms) => {
+      waits.push(ms);
+    });
+    assert.equal(calls, 3);
+    assert.deepEqual(waits, [20000, 20000]);
+    assert.match(res.error ?? '', /HTTP 503: model is overloaded \(after 3 attempts\)/);
+
+    calls = 0;
+    const badModel = (async () => {
+      calls++;
+      return new Response('model not found', { status: 404 });
+    }) as typeof fetch;
+    assert.match((await callModel(cfg, 'evidence', badModel, async () => {})).error ?? '', /HTTP 404: model not found/);
+    assert.equal(calls, 1);
   });
   it('returns null for incomplete Azure settings or an unknown provider', () => {
     assert.equal(aiConfigFromEnv({ AI_API_KEY: 'k', RCA_AI_PROVIDER: 'azure' }), null);

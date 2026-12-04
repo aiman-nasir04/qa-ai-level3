@@ -40,15 +40,15 @@ trigger (PR | schedule | dispatch)
 
 ## 4. Budgets and limits
 
-| Limit               | Value                                                                        |
-| ------------------- | ---------------------------------------------------------------------------- |
-| Model calls per run | ≤ 10 (one per failed test, top 10 by priority, then a summary)               |
-| Prompt size         | ≤ about 8,000 tokens per call, sanitised snippets only                       |
-| Model timeout       | 60 s per call; 1 retry on a transient error; then fall back to deterministic |
-| RCA stage wall time | ≤ 5 min                                                                      |
-| Repair attempts     | ≤ 2 patch proposals per RCA record; after that, escalate to a human          |
-| Test retries        | CI 1, local 0 (restrained traffic)                                           |
-| Workers             | 2                                                                            |
+| Limit               | Value                                                                                                                              |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Model calls per run | ≤ 10 (one per failed test, top 10 by priority, then a summary)                                                                     |
+| Prompt size         | ≤ about 8,000 tokens per call, sanitised snippets only                                                                             |
+| Model timeout       | 60 s per attempt; up to 3 attempts on 429/5xx/timeout (backoff 3 s, 8 s, or `Retry-After` ≤ 20 s); then fall back to deterministic |
+| RCA stage wall time | ≤ 5 min (AI calls stop after 240 s; remaining records keep the deterministic result)                                               |
+| Repair attempts     | ≤ 2 patch proposals per RCA record; after that, escalate to a human                                                                |
+| Test retries        | CI 1, local 0 (restrained traffic)                                                                                                 |
+| Workers             | 2                                                                                                                                  |
 
 ## 5. Exit and stop conditions
 
