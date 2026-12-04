@@ -146,7 +146,7 @@ export async function analyze(
       }
       calls++;
       const res = await callModel(cfg, evidence, fetchImpl);
-      const model = `azure:${cfg.deployment}`;
+      const model = `${cfg.provider}:${cfg.model}`;
       if (!res.verdict) {
         mode = 'fallback';
         log({
@@ -162,7 +162,7 @@ export async function analyze(
         });
         continue;
       }
-      records[i] = mergeVerdict(rule, res.verdict, cfg.deployment, ctx.route_interception_files.length > 0);
+      records[i] = mergeVerdict(rule, res.verdict, model, ctx.route_interception_files.length > 0);
       log({
         action: 'model_call',
         scenario_id: f.scenario_id,

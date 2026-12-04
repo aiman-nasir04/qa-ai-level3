@@ -78,8 +78,11 @@ jobs:
         if: always()
         continue-on-error: true
         env:
-          # Optional. Without these, RCA runs the deterministic rules only.
+          # Optional. Without AI_API_KEY, RCA runs the deterministic rules only. Provider defaults to Claude.
           AI_API_KEY: ${{ secrets.AI_API_KEY }}
+          RCA_AI_PROVIDER: ${{ vars.RCA_AI_PROVIDER }}
+          RCA_AI_MODEL: ${{ vars.RCA_AI_MODEL }}
+          ANTHROPIC_WORKSPACE_ID: ${{ vars.ANTHROPIC_WORKSPACE_ID }}
           AZURE_OPENAI_ENDPOINT: ${{ vars.AZURE_OPENAI_ENDPOINT }}
           AZURE_OPENAI_DEPLOYMENT: ${{ vars.AZURE_OPENAI_DEPLOYMENT }}
           AZURE_OPENAI_API_VERSION: ${{ vars.AZURE_OPENAI_API_VERSION }}

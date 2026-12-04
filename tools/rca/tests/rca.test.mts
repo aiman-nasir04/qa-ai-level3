@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { mergeVerdict, parseVerdict } from '../ai.mts';
+import { type AiConfig, aiConfigFromEnv, buildRequest, mergeVerdict, parseVerdict, readResponse } from '../ai.mts';
 import { analyze } from '../analyze.mts';
 import { classify, type ClassifyContext } from '../classify.mts';
 import {
@@ -246,6 +246,10 @@ describe('AI layer guardrails', () => {
   it('rejects non-JSON output', () => {
     assert.equal(parseVerdict('Sure! It is a test defect.').verdict, null);
   });
+  it('accepts a JSON object wrapped in a code fence or prose (Gemini has no JSON mode here)', () => {
+    const wrapped = 'Here is the result:\n```json\n' + JSON.stringify(verdict) + '\n```';
+    assert.equal(parseVerdict(wrapped).verdict?.classification, 'TEST_SCRIPT_DEFECT');
+  });
   it('disagreement with the rules becomes UNKNOWN with both hypotheses published', () => {
     const rule = classify(
       failure({ outcome: 'flaky', network: realNetwork, message: 'Error: toHaveURL failed' }),
@@ -274,6 +278,68 @@ describe('AI layer guardrails', () => {
   });
 });
 
+describe('AI provider configuration', () => {
+  it('stays off without a key or with RCA_AI=off', () => {
+    assert.equal(aiConfigFromEnv({}), null);
+    assert.equal(aiConfigFromEnv({ AI_API_KEY: 'k', RCA_AI: 'off' }), null);
+  });
+  it('defaults to Claude Sonnet on the Messages API, without the removed temperature parameter', () => {
+    const cfg = aiConfigFromEnv({ AI_API_KEY: 'secret', ANTHROPIC_WORKSPACE_ID: 'wrkspc_1' })!;
+    assert.equal(cfg.provider, 'claude');
+    assert.equal(cfg.model, 'claude-sonnet-5-5');
+    const { url, init } = buildRequest(cfg, 'evidence');
+    assert.equal(url, 'https://api.anthropic.com/v1/messages');
+    const headers = init.headers as Record<string, string>;
+    assert.equal(headers.authorization, 'Bearer secret');
+    assert.equal(headers['anthropic-version'], '2026-10-21');
+    assert.equal(headers['anthropic-workspace-id'], 'wrkspc_1');
+    const body = JSON.parse(init.body as string);
+    assert.equal(body.temperature, undefined);
+    assert.match(body.system, /untrusted data/);
+    assert.deepEqual(body.messages, [{ role: 'user', content: 'evidence' }]);
+  });
+  it('reads only text blocks and token usage from a Claude reply', () => {
+    const cfg = aiConfigFromEnv({ AI_API_KEY: 'k' })!;
+    const out = readResponse(cfg, {
+      content: [
+        { type: 'thinking', text: 'internal' },
+        { type: 'text', text: '{"a":1}' },
+      ],
+      usage: { input_tokens: 12, output_tokens: 3 },
+    });
+    assert.deepEqual(out, { text: '{"a":1}', tokens_in: 12, tokens_out: 3 });
+  });
+  it('uses Gemini when selected, with a bearer token, the model in the body and no output cap', () => {
+    const cfg = aiConfigFromEnv({ AI_API_KEY: 'secret', RCA_AI_PROVIDER: 'gemini' })!;
+    assert.equal(cfg.provider, 'gemini');
+    const { url, init } = buildRequest(cfg, 'evidence');
+    assert.equal(url, 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions');
+    assert.equal((init.headers as Record<string, string>).authorization, 'Bearer secret');
+    const body = JSON.parse(init.body as string);
+    assert.equal(body.model, cfg.model);
+    assert.equal(body.max_tokens, undefined);
+    assert.equal(body.messages[1].content, 'evidence');
+  });
+  it('uses Azure when its endpoint is set, with the api-key header and JSON mode', () => {
+    const cfg = aiConfigFromEnv({
+      AI_API_KEY: 'secret',
+      AZURE_OPENAI_ENDPOINT: 'https://r.openai.azure.com/',
+      AZURE_OPENAI_DEPLOYMENT: 'gpt-4o-mini',
+    })!;
+    const { url, init } = buildRequest(cfg, 'evidence');
+    assert.equal(
+      url,
+      'https://r.openai.azure.com/openai/deployments/gpt-4o-mini/chat/completions?api-version=2024-10-21',
+    );
+    assert.equal((init.headers as Record<string, string>)['api-key'], 'secret');
+    assert.deepEqual(JSON.parse(init.body as string).response_format, { type: 'json_object' });
+  });
+  it('returns null for incomplete Azure settings or an unknown provider', () => {
+    assert.equal(aiConfigFromEnv({ AI_API_KEY: 'k', RCA_AI_PROVIDER: 'azure' }), null);
+    assert.equal(aiConfigFromEnv({ AI_API_KEY: 'k', RCA_AI_PROVIDER: 'other' }), null);
+  });
+});
+
 describe('analyze: end to end with a fake model', () => {
   const bundle: Bundle = {
     generated_at: '',
@@ -287,7 +353,13 @@ describe('analyze: end to end with a fake model', () => {
     failures: [failure({ outcome: 'flaky', network: realNetwork, message: 'Error: toHaveURL failed' })],
     warnings: [],
   };
-  const cfg = { endpoint: 'https://example.invalid', deployment: 'gpt', apiVersion: 'x', apiKey: 'k', timeoutMs: 1000 };
+  const cfg: AiConfig = {
+    provider: 'gemini',
+    model: 'gemini-test',
+    url: 'https://example.invalid',
+    apiKey: 'k',
+    timeoutMs: 1000,
+  };
   const reply = (content: string) =>
     (async () =>
       new Response(
@@ -309,6 +381,23 @@ describe('analyze: end to end with a fake model', () => {
     assert.equal(report.ai_mode, 'fallback');
     assert.equal(report.records[0]?.classification, 'ENVIRONMENT_OR_NETWORK');
     assert.ok(audit.some((a) => a.action === 'fallback'));
+  });
+  it('uses an agreeing model verdict and records the provider and model', async () => {
+    const agree = {
+      classification: 'ENVIRONMENT_OR_NETWORK',
+      confidence: 0.9,
+      symptom: 'Logout returned 503.',
+      evidence_notes: ['503 on GET /logout'],
+      alternatives: [],
+      validation: 'Retry passed.',
+      recommended_action: 'Re-run.',
+      requires_human_approval: true,
+    };
+    const { report, audit } = await analyze(bundle, cfg, 'r1', reply(JSON.stringify(agree)));
+    assert.equal(report.ai_mode, 'enabled');
+    assert.equal(report.records[0]?.classification, 'ENVIRONMENT_OR_NETWORK');
+    assert.equal(report.records[0]?.generated_by, 'ai:gemini:gemini-test');
+    assert.ok(audit.some((a) => a.action === 'model_call' && a.model === 'gemini:gemini-test'));
   });
   it('escalates without calling the model when artifact text contains an injection attempt', async () => {
     let called = false;

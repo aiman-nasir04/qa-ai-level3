@@ -50,14 +50,14 @@ Filter by tag with `npx playwright test --grep "@AE-07"`.
 
 ## Environment variables
 
-| Variable                                                                                     | Default                          | Purpose                                                          |
-| -------------------------------------------------------------------------------------------- | -------------------------------- | ---------------------------------------------------------------- |
-| `BASE_URL`                                                                                   | `https://automationexercise.com` | Target site                                                      |
-| `PW_WORKERS`                                                                                 | `2`                              | Parallel workers (kept low out of respect for the public site)   |
-| `PW_CHANNEL`                                                                                 | —                                | Optional browser channel, for example `msedge`                   |
-| `BLOCK_ADS`                                                                                  | `true`                           | Block third-party ad and consent hosts                           |
-| `QA_RUN_ID`                                                                                  | CI run ID or a timestamp         | Prefix for unique test data                                      |
-| `AI_API_KEY`, `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_DEPLOYMENT`, `AZURE_OPENAI_API_VERSION` | —                                | Phase 3 AI RCA; without them, the deterministic fallback is used |
+| Variable                                                                                             | Default                          | Purpose                                                                                                                                             |
+| ---------------------------------------------------------------------------------------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BASE_URL`                                                                                           | `https://automationexercise.com` | Target site                                                                                                                                         |
+| `PW_WORKERS`                                                                                         | `2`                              | Parallel workers (kept low out of respect for the public site)                                                                                      |
+| `PW_CHANNEL`                                                                                         | —                                | Optional browser channel, for example `msedge`                                                                                                      |
+| `BLOCK_ADS`                                                                                          | `true`                           | Block third-party ad and consent hosts                                                                                                              |
+| `QA_RUN_ID`                                                                                          | CI run ID or a timestamp         | Prefix for unique test data                                                                                                                         |
+| `AI_API_KEY` (secret), `RCA_AI_PROVIDER`, `RCA_AI_MODEL`, `ANTHROPIC_WORKSPACE_ID`, `AZURE_OPENAI_*` | —                                | AI RCA. Provider `claude` (default, `claude-sonnet-5-5`), `gemini` (`gemini-3.8-flash`) or `azure`. Without a key, the deterministic rules are used |
 
 See [.env.example](.env.example). Never commit `.env`.
 

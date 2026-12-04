@@ -1,5 +1,6 @@
 /**
- * Optional AI layer (Azure OpenAI chat completions). Used only when AI_API_KEY and the Azure settings are present.
+ * Optional AI layer: Claude (Messages API, default), Google Gemini or Azure OpenAI (chat completions).
+ * Used only when AI_API_KEY (and, for Azure, the endpoint and deployment) are set.
  * The model sees a sanitised, truncated evidence summary, must answer in JSON, and is schema-validated.
  * It can never lower human oversight: requires_human_approval is forced to true, and disagreements become UNKNOWN.
  */
@@ -8,26 +9,128 @@ import type { Bundle, FailureEvidence } from './collect.mts';
 import { detectInjection, estimateTokens, redact, truncate } from './sanitize.mts';
 import { AiVerdict, CATEGORIES, RcaRecord } from './schema.mts';
 
+export type AiProvider = 'claude' | 'gemini' | 'azure';
+
 export interface AiConfig {
-  endpoint: string;
-  deployment: string;
-  apiVersion: string;
+  provider: AiProvider;
+  /** Model id (Claude, Gemini) or Azure deployment name; recorded in generated_by and the audit log. */
+  model: string;
+  url: string;
   apiKey: string;
   timeoutMs: number;
+  /** Claude only: required for Developer API keys scoped to the organization. */
+  workspaceId?: string;
 }
 
 export const PROMPT_TOKEN_BUDGET = 8000;
+export const DEFAULT_MODELS = { claude: 'claude-sonnet-5-5', gemini: 'gemini-3.8-flash' } as const;
+const CLAUDE_URL = 'https://api.anthropic.com/v1/messages';
+const CLAUDE_API_VERSION = '2026-10-21';
+const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
 
+/**
+ * RCA_AI_PROVIDER selects claude, gemini or azure. When unset, azure is used if AZURE_OPENAI_ENDPOINT is set, otherwise claude.
+ * RCA_AI_MODEL overrides the default model. Returns null (rules only) when RCA_AI=off, the key is missing,
+ * or the provider settings are incomplete.
+ */
 export function aiConfigFromEnv(env: NodeJS.ProcessEnv): AiConfig | null {
   if ((env.RCA_AI ?? '').toLowerCase() === 'off') return null;
-  const { AI_API_KEY, AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_DEPLOYMENT } = env;
-  if (!AI_API_KEY || !AZURE_OPENAI_ENDPOINT || !AZURE_OPENAI_DEPLOYMENT) return null;
+  const apiKey = env.AI_API_KEY;
+  if (!apiKey) return null;
+  const provider = (env.RCA_AI_PROVIDER || (env.AZURE_OPENAI_ENDPOINT ? 'azure' : 'claude')).toLowerCase();
+  const timeoutMs = 60_000;
+  if (provider === 'claude') {
+    return {
+      provider,
+      model: env.RCA_AI_MODEL || DEFAULT_MODELS.claude,
+      url: CLAUDE_URL,
+      apiKey,
+      timeoutMs,
+      ...(env.ANTHROPIC_WORKSPACE_ID ? { workspaceId: env.ANTHROPIC_WORKSPACE_ID } : {}),
+    };
+  }
+  if (provider === 'gemini') {
+    return { provider, model: env.RCA_AI_MODEL || DEFAULT_MODELS.gemini, url: GEMINI_URL, apiKey, timeoutMs };
+  }
+  if (provider === 'azure') {
+    const { AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_DEPLOYMENT } = env;
+    if (!AZURE_OPENAI_ENDPOINT || !AZURE_OPENAI_DEPLOYMENT) return null;
+    const apiVersion = env.AZURE_OPENAI_API_VERSION || '2024-10-21';
+    return {
+      provider,
+      model: AZURE_OPENAI_DEPLOYMENT,
+      url: `${AZURE_OPENAI_ENDPOINT.replace(/\/+$/, '')}/openai/deployments/${encodeURIComponent(AZURE_OPENAI_DEPLOYMENT)}/chat/completions?api-version=${encodeURIComponent(apiVersion)}`,
+      apiKey,
+      timeoutMs,
+    };
+  }
+  return null;
+}
+
+/**
+ * Provider-specific request.
+ * Claude API 2026-10-21 rejects temperature/top_p/top_k, so none are sent.
+ * Gemini 3+ always reasons, so it gets no output cap (thinking tokens would count) and low effort.
+ */
+export function buildRequest(cfg: AiConfig, evidence: string): { url: string; init: RequestInit } {
+  let headers: Record<string, string>;
+  let body: unknown;
+  if (cfg.provider === 'claude') {
+    headers = {
+      authorization: `Bearer ${cfg.apiKey}`,
+      'anthropic-version': CLAUDE_API_VERSION,
+      ...(cfg.workspaceId ? { 'anthropic-workspace-id': cfg.workspaceId } : {}),
+    };
+    body = {
+      model: cfg.model,
+      max_tokens: 2000,
+      system: SYSTEM_RULES,
+      messages: [{ role: 'user', content: evidence }],
+    };
+  } else {
+    const messages = [
+      { role: 'system', content: SYSTEM_RULES },
+      { role: 'user', content: evidence },
+    ];
+    headers = cfg.provider === 'gemini' ? { authorization: `Bearer ${cfg.apiKey}` } : { 'api-key': cfg.apiKey };
+    body =
+      cfg.provider === 'gemini'
+        ? { model: cfg.model, messages, reasoning_effort: 'low' }
+        : { messages, temperature: 0, max_tokens: 900, response_format: { type: 'json_object' } };
+  }
   return {
-    endpoint: AZURE_OPENAI_ENDPOINT.replace(/\/+$/, ''),
-    deployment: AZURE_OPENAI_DEPLOYMENT,
-    apiVersion: env.AZURE_OPENAI_API_VERSION || '2024-10-21',
-    apiKey: AI_API_KEY,
-    timeoutMs: 60_000,
+    url: cfg.url,
+    init: { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) },
+  };
+}
+
+interface ProviderResponse {
+  // Claude Messages API
+  content?: { type?: string; text?: string }[];
+  usage?: { input_tokens?: number; output_tokens?: number; prompt_tokens?: number; completion_tokens?: number };
+  // OpenAI-compatible chat completions (Gemini, Azure)
+  choices?: { message?: { content?: string } }[];
+}
+
+/** Extracts the reply text and token usage. Claude may return thinking blocks; only text blocks are used. */
+export function readResponse(
+  cfg: AiConfig,
+  data: ProviderResponse,
+): { text: string; tokens_in: number | null; tokens_out: number | null } {
+  if (cfg.provider === 'claude') {
+    return {
+      text: (data.content ?? [])
+        .filter((b) => b.type === 'text')
+        .map((b) => b.text ?? '')
+        .join(''),
+      tokens_in: data.usage?.input_tokens ?? null,
+      tokens_out: data.usage?.output_tokens ?? null,
+    };
+  }
+  return {
+    text: data.choices?.[0]?.message?.content ?? '',
+    tokens_in: data.usage?.prompt_tokens ?? null,
+    tokens_out: data.usage?.completion_tokens ?? null,
   };
 }
 
@@ -98,7 +201,10 @@ export interface ModelResult {
 export function parseVerdict(content: string): { verdict: AiVerdict | null; error: string | null } {
   let json: unknown;
   try {
-    json = JSON.parse(content.replace(/^```(?:json)?\s*|\s*```$/g, ''));
+    // Models without a JSON mode may wrap the object in prose or a code fence; take the outermost object.
+    const start = content.indexOf('{');
+    const end = content.lastIndexOf('}');
+    json = JSON.parse(start >= 0 && end > start ? content.slice(start, end + 1) : content);
   } catch {
     return { verdict: null, error: 'model output is not valid JSON' };
   }
@@ -117,26 +223,12 @@ export function parseVerdict(content: string): { verdict: AiVerdict | null; erro
 type Fetch = typeof fetch;
 
 export async function callModel(cfg: AiConfig, evidence: string, fetchImpl: Fetch = fetch): Promise<ModelResult> {
-  const url = `${cfg.endpoint}/openai/deployments/${encodeURIComponent(cfg.deployment)}/chat/completions?api-version=${encodeURIComponent(cfg.apiVersion)}`;
-  const body = JSON.stringify({
-    messages: [
-      { role: 'system', content: SYSTEM_RULES },
-      { role: 'user', content: evidence },
-    ],
-    temperature: 0,
-    max_tokens: 900,
-    response_format: { type: 'json_object' },
-  });
+  const { url, init } = buildRequest(cfg, evidence);
   const started = Date.now();
   let lastError = 'unknown error';
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
-      const res = await fetchImpl(url, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'api-key': cfg.apiKey },
-        body,
-        signal: AbortSignal.timeout(cfg.timeoutMs),
-      });
+      const res = await fetchImpl(url, { ...init, signal: AbortSignal.timeout(cfg.timeoutMs) });
       if (res.status === 429 || res.status >= 500) {
         lastError = `HTTP ${res.status}`;
         continue;
@@ -144,22 +236,14 @@ export async function callModel(cfg: AiConfig, evidence: string, fetchImpl: Fetc
       if (!res.ok)
         return {
           verdict: null,
-          error: `HTTP ${res.status}`,
+          // Provider error bodies explain bad model names or keys; keep a short, redacted excerpt for the audit log.
+          error: `HTTP ${res.status}: ${redact(truncate((await res.text().catch(() => '')).replace(/\s+/g, ' '), 200))}`,
           tokens_in: null,
           tokens_out: null,
           latency_ms: Date.now() - started,
         };
-      const data = (await res.json()) as {
-        choices?: { message?: { content?: string } }[];
-        usage?: { prompt_tokens?: number; completion_tokens?: number };
-      };
-      const parsed = parseVerdict(data.choices?.[0]?.message?.content ?? '');
-      return {
-        ...parsed,
-        tokens_in: data.usage?.prompt_tokens ?? null,
-        tokens_out: data.usage?.completion_tokens ?? null,
-        latency_ms: Date.now() - started,
-      };
+      const { text, tokens_in, tokens_out } = readResponse(cfg, (await res.json()) as ProviderResponse);
+      return { ...parseVerdict(text), tokens_in, tokens_out, latency_ms: Date.now() - started };
     } catch (e) {
       lastError = (e as Error).name === 'TimeoutError' ? 'timeout' : (e as Error).message;
     }

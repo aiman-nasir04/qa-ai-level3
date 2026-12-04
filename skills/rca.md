@@ -111,10 +111,10 @@ Start from the base for the strongest _direct_ evidence, then apply the adjustme
 
 ## 8. Implementation notes
 
-| Stage             | Module                      | Notes                                                                                                                                                       |
-| ----------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Detect, Collect   | `collect.mts`               | Reads `reports/results.json`, the `error-context.md` snapshot and the `*.network` entries in `trace.zip`, plus `git diff` against the PR base (or `HEAD~1`) |
-| Network noise     | `collect.mts`               | Only `document`, `xhr` and `fetch` requests count. Browser-cancelled `net::ERR_ABORTED` requests are ignored unless the route was aborted by the test       |
-| Hypothesize, rank | `classify.mts`              | Ordered deterministic rules and the §6 rubric; injected faults (the diff adds `.route(`, `.abort(` or `.fulfill(`) can never be `PRODUCT_DEFECT`            |
-| AI (optional)     | `ai.mts`, `sanitize.mts`    | Azure OpenAI, temperature 0, JSON output validated against `AiVerdict`; falls back to the deterministic record on any error                                 |
-| Publish           | `analyze.mts`, `report.mts` | `reports/rca/rca-report.json`, `rca-report.md` (also written to the CI job summary) and `audit-log.jsonl`. Always exits 0                                   |
+| Stage             | Module                      | Notes                                                                                                                                                                     |
+| ----------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Detect, Collect   | `collect.mts`               | Reads `reports/results.json`, the `error-context.md` snapshot and the `*.network` entries in `trace.zip`, plus `git diff` against the PR base (or `HEAD~1`)               |
+| Network noise     | `collect.mts`               | Only `document`, `xhr` and `fetch` requests count. Browser-cancelled `net::ERR_ABORTED` requests are ignored unless the route was aborted by the test                     |
+| Hypothesize, rank | `classify.mts`              | Ordered deterministic rules and the §6 rubric; injected faults (the diff adds `.route(`, `.abort(` or `.fulfill(`) can never be `PRODUCT_DEFECT`                          |
+| AI (optional)     | `ai.mts`, `sanitize.mts`    | Claude Messages API (default `claude-sonnet-5-5`), Gemini or Azure OpenAI. JSON output validated against `AiVerdict`; falls back to the deterministic record on any error |
+| Publish           | `analyze.mts`, `report.mts` | `reports/rca/rca-report.json`, `rca-report.md` (also written to the CI job summary) and `audit-log.jsonl`. Always exits 0                                                 |
