@@ -1,6 +1,6 @@
 # Skill: Root-Cause Analysis (RCA)
 
-> Draft v0.1 (Phase 1). The schema and rules will be implemented in `tools/rca/` in Phase 3. Used by the **RCA agent**. A reviewer checks the evidence and classification before any action is taken.
+> v1.0 (Phase 3). Implemented in [`tools/rca/`](../tools/rca/) (`npm run rca`), with unit tests in `tools/rca/tests/`. Used by the **RCA agent**. A reviewer checks the evidence and classification before any action is taken.
 
 ## 1. Principles
 
@@ -50,7 +50,7 @@
 
 ## 5. Output schema
 
-This will be formalised as `docs/rca-schema.json` in Phase 3.
+The source of truth is the Zod schema in `tools/rca/schema.mts`. [`docs/rca-schema.json`](../docs/rca-schema.json) is generated from it (`npm run rca:schema`), and a unit test fails if the two drift. The core fields are below. The implementation also adds `outcome` (`failed|flaky`), `leading_hypothesis` (the best category even when the published one is `UNKNOWN`), `deterministic_classification`, `ai_classification`, `ai_confidence`, `ai_notes`, and the `page_snapshot` evidence type.
 
 ```json
 {
@@ -104,5 +104,17 @@ Start from the base for the strongest _direct_ evidence, then apply the adjustme
 ## 7. Uncertainty and safety policy
 
 - Never claim a `PRODUCT_DEFECT` from injected or test-controlled faults (FI-01, FI-02, FI-03).
-- If AI and deterministic rules disagree, publish **both** and set the status to `HYPOTHESIS_PENDING_REVIEW`.
-- Before any external model call, redact emails, passwords, card fields, tokens and query strings. Send only the relevant snippets, with no full page text and no unredacted logs. The prompt is capped at about 8,000 tokens.
+- If AI and deterministic rules disagree, publish **both** (`deterministic_classification`, `ai_classification`, and each other as alternatives), set the classification to `UNKNOWN` with confidence ≤ 0.49, and keep the status `HYPOTHESIS_PENDING_REVIEW`.
+- If they agree, the AI may improve the wording, but the confidence stays at the evidence-based rubric score. The model cannot raise it.
+- If artifact text contains a prompt-injection pattern, the model is not called and the record is escalated as `UNKNOWN`.
+- Before any external model call, redact emails, passwords, card fields, tokens and query strings. Send only the relevant snippets, with no full page text and no unredacted logs. The prompt is capped at about 8,000 tokens. Raw trace network data (which contains cookies) is never sent; only method, path and status are kept.
+
+## 8. Implementation notes
+
+| Stage             | Module                      | Notes                                                                                                                                                                                                                                               |
+| ----------------- | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Detect, Collect   | `collect.mts`               | Reads `reports/results.json`, the `error-context.md` snapshot and the `*.network` entries in `trace.zip`, plus `git diff` against the PR base (or `HEAD~1`)                                                                                         |
+| Network noise     | `collect.mts`               | Only `document`, `xhr` and `fetch` requests count. Browser-cancelled `net::ERR_ABORTED` requests are ignored unless the route was aborted by the test                                                                                               |
+| Hypothesize, rank | `classify.mts`              | Ordered deterministic rules and the §6 rubric; injected faults (the diff adds `.route(`, `.abort(` or `.fulfill(`) can never be `PRODUCT_DEFECT`                                                                                                    |
+| AI (optional)     | `ai.mts`, `sanitize.mts`    | Claude Messages API (default `claude-sonnet-5-5`), Gemini or Azure OpenAI. An overloaded model is retried, then replaced by the next fallback model. JSON output validated against `AiVerdict`; falls back to the deterministic record on any error |
+| Publish           | `analyze.mts`, `report.mts` | `reports/rca/rca-report.json`, `rca-report.md` (also written to the CI job summary) and `audit-log.jsonl`. Always exits 0                                                                                                                           |

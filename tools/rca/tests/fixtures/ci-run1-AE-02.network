@@ -1,0 +1,5 @@
+{"type": "resource-snapshot", "snapshot": {"request": {"method": "GET", "url": "https://automationexercise.com/login"}, "response": {"status": 200}, "_resourceType": "document"}}
+{"type": "resource-snapshot", "snapshot": {"request": {"method": "GET", "url": "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"}, "response": {"status": -1, "_failureText": "net::ERR_BLOCKED_BY_CLIENT.Inspector"}, "_resourceType": "script", "_wasAborted": true}}
+{"type": "resource-snapshot", "snapshot": {"request": {"method": "GET", "url": "https://automationexercise.com/get_product_picture/1"}, "response": {"status": -1, "_failureText": "net::ERR_ABORTED"}, "_resourceType": "image"}}
+{"type": "resource-snapshot", "snapshot": {"request": {"method": "GET", "url": "https://automationexercise.com/logout"}, "response": {"status": 503}, "_resourceType": "document"}}
+{"type": "resource-snapshot", "snapshot": {"request": {"method": "GET", "url": "https://automationexercise.com/products"}, "response": {"status": -1}, "_resourceType": "document", "_wasAborted": true}}
