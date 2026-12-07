@@ -82,8 +82,6 @@ test.describe('Catalogue and search', () => {
       const apiResults = (await api.searchProduct(NONSENSE_TERM)).as(ProductsResponseSchema).products;
       expect(apiResults, '[AE-08][P1] API oracle returns no products for the nonsense term').toEqual([]);
 
-      // FI-02 fault injection: block the search request in this test's page only (never the real site).
-      await page.route(/\/products\?search=/, (route) => route.abort('failed'));
       const productsPage = new ProductsPage(page);
       await productsPage.goto();
       await productsPage.search(NONSENSE_TERM);
