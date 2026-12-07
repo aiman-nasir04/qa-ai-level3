@@ -1,0 +1,124 @@
+{
+  "generated_at": "2026-12-07T14:36:29.210Z",
+  "run_url": "https://github.com/aiman-nasir04/qa-ai-level3/actions/runs/47842264452",
+  "commit_sha": "fb15ace090f419eef1b51ce9aee4cfd9b398e63a",
+  "ai_mode": "enabled",
+  "totals": {
+    "failed": 1,
+    "flaky": 1,
+    "by_classification": {
+      "ENVIRONMENT_OR_NETWORK": 2
+    }
+  },
+  "records": [
+    {
+      "scenario_id": "AE-08",
+      "test_title": "AE-08 N-04 a search with no matches shows no products and no error",
+      "outcome": "failed",
+      "run_url": "https://github.com/aiman-nasir04/qa-ai-level3/actions/runs/47842264452",
+      "commit_sha": "fb15ace090f419eef1b51ce9aee4cfd9b398e63a",
+      "classification": "ENVIRONMENT_OR_NETWORK",
+      "leading_hypothesis": "ENVIRONMENT_OR_NETWORK",
+      "confidence": 0.9,
+      "status": "HYPOTHESIS_PENDING_REVIEW",
+      "severity": "high",
+      "symptom": "Page URL failed to match expected pattern and resulted in 'chrome-error://chromewebdata/' due to an aborted GET /products request",
+      "first_failure": "tests/ui/catalog.spec.ts:91: Error: [AE-08][P1] search is submitted",
+      "evidence": [
+        {
+          "type": "assertion",
+          "path": "tests/ui/catalog.spec.ts:91",
+          "note": "Error: [AE-08][P1] search is submitted"
+        },
+        {
+          "type": "network",
+          "path": "test-results/catalog-Catalogue-and-sear-9ac95-ws-no-products-and-no-error-ui/trace.zip",
+          "note": "Site request(s) aborted: GET /products."
+        },
+        {
+          "type": "diff",
+          "path": "tests/ui/catalog.spec.ts",
+          "note": "Route interception added in this change (4a4aba6 \"test(catalog): FI-02 abort the search request in AE-08 N-04 via page.route\"): a test-controlled fault, not a product defect."
+        }
+      ],
+      "alternatives": [
+        {
+          "category": "TEST_SCRIPT_DEFECT",
+          "why_rejected_or_open": "The failure was directly caused by test code injecting a route interception (`page.route`) that aborts network requests, leading to network load failure."
+        },
+        {
+          "category": "PRODUCT_DEFECT",
+          "why_rejected_or_open": "Rejected because the network failure was explicitly introduced by test-controlled route interception added in the diff."
+        }
+      ],
+      "validation": "Remove or correct the `page.route` abort logic in `tests/ui/catalog.spec.ts` for test AE-08 N-04 so the search request can complete normally.",
+      "recommended_action": "Revert or adjust the `page.route` interceptor added in `tests/ui/catalog.spec.ts` that aborts `/products` network requests.",
+      "owner": "infra",
+      "generated_by": "ai:gemini:gemini-3.6-flash",
+      "deterministic_classification": "ENVIRONMENT_OR_NETWORK",
+      "ai_classification": "ENVIRONMENT_OR_NETWORK",
+      "ai_confidence": 0.95,
+      "ai_notes": [
+        "Commit subject indicates route interception was added to abort the search request: 'test(catalog): FI-02 abort the search request in AE-08 N-04 via page.route'.",
+        "Site network log records aborted=[GET /products].",
+        "Page navigated to chrome-error://chromewebdata/ instead of the expected products search URL."
+      ],
+      "requires_human_approval": true
+    },
+    {
+      "scenario_id": "AE-10",
+      "test_title": "AE-10 brand filtering lists exactly the API products of each brand",
+      "outcome": "flaky",
+      "run_url": "https://github.com/aiman-nasir04/qa-ai-level3/actions/runs/47842264452",
+      "commit_sha": "fb15ace090f419eef1b51ce9aee4cfd9b398e63a",
+      "classification": "ENVIRONMENT_OR_NETWORK",
+      "leading_hypothesis": "ENVIRONMENT_OR_NETWORK",
+      "confidence": 0.75,
+      "status": "HYPOTHESIS_PENDING_REVIEW",
+      "severity": "high",
+      "symptom": "HTTP 503 response from API endpoint returned HTML 'This website is under heavy load (queue full)' instead of expected JSON",
+      "first_failure": "src/api/AutomationExerciseApi.ts:53: Error: GET /api/productsList returned non-JSON (HTTP 503): <html><head><meta name='viewport' content='width=device-width, initial-scale=1'></head><body><h2>This website is under heavy load (queue full)</h2><p>We're sorry, too many people are accessing this we",
+      "evidence": [
+        {
+          "type": "assertion",
+          "path": "src/api/AutomationExerciseApi.ts:53",
+          "note": "Error: GET /api/productsList returned non-JSON (HTTP 503): <html><head><meta name='viewport' content='width=device-width, initial-scale=1'></head><body><h2>This website is under heavy load (queue full)</h2><p>We're sorry, too many people are accessing this we"
+        },
+        {
+          "type": "network",
+          "path": "test-results/catalog-Catalogue-and-sear-b0ee0--API-products-of-each-brand-ui/trace.zip",
+          "note": "Site returned 503 for GET /api/productsList."
+        },
+        {
+          "type": "retry",
+          "path": null,
+          "note": "Failed on attempt 1, passed on retry with no code or data change."
+        }
+      ],
+      "alternatives": [
+        {
+          "category": "PRODUCT_DEFECT",
+          "why_rejected_or_open": "The failure is due to temporary server infrastructure overload (HTTP 503 heavy load page), not a code defect in the product or test script."
+        },
+        {
+          "category": "TEST_SCRIPT_DEFECT",
+          "why_rejected_or_open": "The test script correctly calls the API and handles unexpected non-JSON responses by throwing an informative error when the server fails."
+        }
+      ],
+      "validation": "Verify if the target API endpoint (/api/productsList) experiences high traffic or capacity constraints during automated execution runs.",
+      "recommended_action": "Retry the test run or implement retry logic/backoff for API requests when encountering 503 transient service unavailable errors from the external environment.",
+      "owner": "infra",
+      "generated_by": "ai:gemini:gemini-3.6-flash",
+      "deterministic_classification": "ENVIRONMENT_OR_NETWORK",
+      "ai_classification": "ENVIRONMENT_OR_NETWORK",
+      "ai_confidence": 0.95,
+      "ai_notes": [
+        "Error at AutomationExerciseApi.ts:53 due to JSON parsing failure on HTTP 503 response.",
+        "Raw response text captured: 'This website is under heavy load (queue full)'.",
+        "Site network log records 5xx error: [503 GET /api/productsList].",
+        "The test failed on attempt 1 but passed/flaked on attempt 2."
+      ],
+      "requires_human_approval": true
+    }
+  ]
+}

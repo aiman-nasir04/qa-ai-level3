@@ -1,0 +1,40 @@
+# records/0 AE-03: model_call gemini:gemini-3.6-flash, latency 91002 ms, input_hash MATCH
+# sha256 89674835695ee2b62b215640e79549af08bae43a699b9f7ce0df4cb847275d7c
+# Rebuilt with: npm run rca:prompt -- <artifact>/reports/rca AE-03
+
+scenario: AE-03 (P0), project: ui, outcome: flaky, attempts: 2
+test: AE-03 N-02 a valid email with the wrong password is rejected and no session is created
+error location: tests/ui/auth.spec.ts:109
+repo files in stack: tests/ui/auth.spec.ts
+<artifact name="error">
+Error: [AE-03][P0] invalid-credentials error is shown
+
+expect(locator).toBeVisible() failed
+
+Locator: getByText('Your email or password is incorrect!')
+Expected: visible
+Timeout: 10000ms
+Error: element(s) not found
+
+Call log:
+  - [AE-03][P0] invalid-credentials error is shown getByText('Your email or password is incorrect!') with timeout 10000ms
+  - waiting for getByText('Your email or password is incorrect!')
+
+
+  107 |       await loginPage.login(registeredUser.email, wrongPassword);
+  108 |
+> 109 |       await expect(loginPage.loginError, '[AE-03][P0] invalid-credentials error is shown').toBeVisible();
+      |                                                                                            ^
+  110 |       await expect(loginPage.header.loggedInAs, '[AE-03][P0] no session is created').toBeHidden();
+  111 |       expectApiCode(
+  112 |         await api.verifyLogin({ email: registeredUser.email, password: <redacted> }),
+    at /<token>.spec.ts:109:92
+</artifact>
+site network: 5xx=[503 POST /login], aborted=[], failed=[], third-party failures=0
+page snapshot: not available
+changed files vs base: tests/ui/cart.spec.ts
+route interception added in: none
+<artifact name="commit-subjects">
+325172d test(cart): FI-01 inject wrong expected line total in AE-12
+</artifact>
+deterministic baseline: ENVIRONMENT_OR_NETWORK (confidence 0.75); symptom: The site did not serve the expected response (server error, overload page or network failure), so the step could not complete.

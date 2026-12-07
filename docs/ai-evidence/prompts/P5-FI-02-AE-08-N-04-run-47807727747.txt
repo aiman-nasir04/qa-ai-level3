@@ -1,0 +1,41 @@
+# records/4 AE-08: not sent to a model (AI wall-time budget exhausted on flaky AE-01 and AE-11)
+# sha256 3e3f956bf6129196b27695f5b28dc7cb73c2962b3ca879959c44954c759ad2e0
+# Same sha256 as the prompt answered in run 47842264452 (P2): identical evidence, only the AI call order changed (PR #4).
+# Rebuilt with: npm run rca:prompt -- <artifact>/reports/rca AE-08
+
+scenario: AE-08 (P1), project: ui, outcome: failed, attempts: 2
+test: AE-08 N-04 a search with no matches shows no products and no error
+error location: tests/ui/catalog.spec.ts:91
+repo files in stack: tests/ui/catalog.spec.ts
+<artifact name="error">
+Error: [AE-08][P1] search is submitted
+
+expect(page).toHaveURL(expected) failed
+
+Expected pattern: /\/products\?search=zzqx-no-such-item$/
+Received string:  "chrome-error://chromewebdata/"
+Timeout: 10000ms
+
+Call log:
+  - [AE-08][P1] search is submitted with timeout 10000ms
+    24 × locator resolved to <html>…</html>
+       - unexpected value "chrome-error://chromewebdata/"
+
+
+  89 |       await productsPage.search(NONSENSE_TERM);
+  90 |
+> 91 |       await expect(page, '[AE-08][P1] search is submitted').toHaveURL(/\/products\?search=zzqx-no-such-item$/);
+     |                                                             ^
+  92 |       await expect(productsPage.heading, '[AE-08][P1] results heading is still shown (A16)').toHaveText(
+  93 |         'Searched Products',
+  94 |       );
+    at /<token>.spec.ts:91:61
+</artifact>
+site network: 5xx=[], aborted=[GET /products], failed=[], third-party failures=0
+page snapshot: not available
+changed files vs base: tests/ui/catalog.spec.ts
+route interception added in: tests/ui/catalog.spec.ts
+<artifact name="commit-subjects">
+4a4aba6 test(catalog): FI-02 abort the search request in AE-08 N-04 via page.route
+</artifact>
+deterministic baseline: ENVIRONMENT_OR_NETWORK (confidence 0.9); symptom: A site request was deliberately aborted by a route interception added in this change, so the page or data never loaded.

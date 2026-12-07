@@ -1,0 +1,41 @@
+# records/4 AE-10: model_call gemini:gemini-3.5-flash-lite, latency 146608 ms, input_hash MATCH
+# sha256 65354007c7ff45e91ae6e92b771a41a48f155cea8448d3c83fb59cddccb0f85b
+# Rebuilt with: npm run rca:prompt -- <artifact>/reports/rca AE-10
+
+scenario: AE-10 (P1), project: ui, outcome: failed, attempts: 2
+test: AE-10 brand filtering lists exactly the API products of each brand
+error location: tests/ui/catalog.spec.ts:161
+repo files in stack: tests/ui/catalog.spec.ts
+<artifact name="error">
+Error: [AE-10][P1] heading names the brand
+
+expect(locator).toHaveText(expected) failed
+
+Locator: locator('.features_items').getByRole('heading', { level: 2 }).first()
+Expected: "Brand - Madame Products"
+Timeout: 10000ms
+Error: element(s) not found
+
+Call log:
+  - [AE-10][P1] heading names the brand locator('.features_items').getByRole('heading', { level: 2 }).first() with timeout 10000ms
+  - waiting for locator('.features_items').getByRole('heading', { level: 2 }).first()
+
+
+  159 |           await productsPage.sidebar.brandLink(brand.name).click();
+  160 |
+> 161 |           await expect(productsPage.heading, '[AE-10][P1] heading names the brand').toHaveText(
+      |                                                                                     ^
+  162 |             `Brand - ${brand.name} Products`,
+  163 |             { ignoreCase: true },
+  164 |           );
+    at /<token>.spec.ts:161:85
+    at /<token>.spec.ts:156:9
+</artifact>
+site network: 5xx=[503 GET /brand_products/Madame], aborted=[], failed=[], third-party failures=0
+page snapshot: not available
+changed files vs base: agents/orchestrator.md, skills/rca.md, tools/rca/analyze.mts, tools/rca/classify.mts, tools/rca/tests/rca.test.mts
+route interception added in: none
+<artifact name="commit-subjects">
+3282a82 fix(rca): spend the AI budget on change-related failures first
+</artifact>
+deterministic baseline: ENVIRONMENT_OR_NETWORK (confidence 0.8); symptom: The site did not serve the expected response (server error, overload page or network failure), so the step could not complete.

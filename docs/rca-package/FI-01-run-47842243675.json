@@ -1,0 +1,373 @@
+{
+  "generated_at": "2026-12-07T14:31:57.145Z",
+  "run_url": "https://github.com/aiman-nasir04/qa-ai-level3/actions/runs/47842243675",
+  "commit_sha": "29ebba5a7c3d8043019dd1a0f48e93ec883194bb",
+  "ai_mode": "enabled",
+  "totals": {
+    "failed": 5,
+    "flaky": 2,
+    "by_classification": {
+      "ENVIRONMENT_OR_NETWORK": 6,
+      "TEST_SCRIPT_DEFECT": 1
+    }
+  },
+  "records": [
+    {
+      "scenario_id": "AE-11",
+      "test_title": "AE-11 adding two products shows exactly those products with API prices and quantity 1",
+      "outcome": "failed",
+      "run_url": "https://github.com/aiman-nasir04/qa-ai-level3/actions/runs/47842243675",
+      "commit_sha": "29ebba5a7c3d8043019dd1a0f48e93ec883194bb",
+      "classification": "ENVIRONMENT_OR_NETWORK",
+      "leading_hypothesis": "ENVIRONMENT_OR_NETWORK",
+      "confidence": 0.7,
+      "status": "HYPOTHESIS_PENDING_REVIEW",
+      "severity": "critical",
+      "symptom": "API request GET /api/productsList failed with HTTP 503 (website is under heavy load / queue full)",
+      "first_failure": "src/api/AutomationExerciseApi.ts:53: Error: GET /api/productsList returned non-JSON (HTTP 503): <html><head><meta name='viewport' content='width=device-width, initial-scale=1'></head><body><h2>This website is under heavy load (queue full)</h2><p>We're sorry, too many people are accessing this we",
+      "evidence": [
+        {
+          "type": "assertion",
+          "path": "src/api/AutomationExerciseApi.ts:53",
+          "note": "Error: GET /api/productsList returned non-JSON (HTTP 503): <html><head><meta name='viewport' content='width=device-width, initial-scale=1'></head><body><h2>This website is under heavy load (queue full)</h2><p>We're sorry, too many people are accessing this we"
+        },
+        {
+          "type": "network",
+          "path": "test-results/cart-Cart-AE-11-adding-two-945f6-h-API-prices-and-quantity-1-ui/trace.zip",
+          "note": "Site returned 503 for GET /api/productsList."
+        }
+      ],
+      "alternatives": [
+        {
+          "category": "PRODUCT_DEFECT",
+          "why_rejected_or_open": "HTTP 503 indicates an infrastructure/environment load error on the web host rather than a code defect introduced in the application repository."
+        },
+        {
+          "category": "TEST_SCRIPT_DEFECT",
+          "why_rejected_or_open": "The test script correctly initiated an API call to fetch products list; the backend target server returned HTTP 503 queue full."
+        }
+      ],
+      "validation": "Re-run the test when the environment server load decreases, or inspect the backend API host stability.",
+      "recommended_action": "Retry the test suite or verify status/capacity of the target API server (AutomationExercise backend).",
+      "owner": "infra",
+      "generated_by": "ai:gemini:gemini-3.6-flash",
+      "deterministic_classification": "ENVIRONMENT_OR_NETWORK",
+      "ai_classification": "ENVIRONMENT_OR_NETWORK",
+      "ai_confidence": 0.95,
+      "ai_notes": [
+        "Error message: 'GET /api/productsList returned non-JSON (HTTP 503): <html><head>... This website is under heavy load (queue full)'",
+        "Site network logs show 5xx error: [503 GET /api/productsList]",
+        "Failure occurred at AutomationExerciseApi.ts line 53 during initial API fetch"
+      ],
+      "requires_human_approval": true
+    },
+    {
+      "scenario_id": "AE-12",
+      "test_title": "AE-12 quantity 4 on the details page gives a line total of unit price × 4",
+      "outcome": "failed",
+      "run_url": "https://github.com/aiman-nasir04/qa-ai-level3/actions/runs/47842243675",
+      "commit_sha": "29ebba5a7c3d8043019dd1a0f48e93ec883194bb",
+      "classification": "ENVIRONMENT_OR_NETWORK",
+      "leading_hypothesis": "ENVIRONMENT_OR_NETWORK",
+      "confidence": 0.8,
+      "status": "HYPOTHESIS_PENDING_REVIEW",
+      "severity": "critical",
+      "symptom": "Timeout filling locator('#quantity') because the page rendered a heavy load error page instead of the product details page.",
+      "first_failure": "src/pages/ProductDetailPage.ts:64: TimeoutError: locator.fill: Timeout 15000ms exceeded.",
+      "evidence": [
+        {
+          "type": "assertion",
+          "path": "src/pages/ProductDetailPage.ts:64",
+          "note": "TimeoutError: locator.fill: Timeout 15000ms exceeded."
+        },
+        {
+          "type": "network",
+          "path": "test-results/cart-Cart-AE-12-quantity-4-36aa2-ine-total-of-unit-price-×-4-ui/trace.zip",
+          "note": "Site returned 503 for GET /product_details/1."
+        },
+        {
+          "type": "page_snapshot",
+          "path": "test-results/cart-Cart-AE-12-quantity-4-36aa2-ine-total-of-unit-price-×-4-ui/error-context.md",
+          "note": "Page showed \"This website is under heavy load (queue full)\" instead of the expected page."
+        }
+      ],
+      "alternatives": [
+        {
+          "category": "LOCATOR_OR_UI_CHANGE",
+          "why_rejected_or_open": "Rejected because the DOM structure changed completely due to a server 503 overload page, not an intended UI modification or locator bug."
+        },
+        {
+          "category": "TEST_SCRIPT_DEFECT",
+          "why_rejected_or_open": "Rejected because the test step and locator are correct for the target page; failure was caused by server failure to serve `/product_details/1`."
+        }
+      ],
+      "validation": "Verify that the target application environment is healthy and accessible without returning 503 errors, then re-run the test.",
+      "recommended_action": "Investigate environment instability/capacity issues causing 503 responses on GET /product_details/1 under test load.",
+      "owner": "infra",
+      "generated_by": "ai:gemini:gemini-3.6-flash",
+      "deterministic_classification": "ENVIRONMENT_OR_NETWORK",
+      "ai_classification": "ENVIRONMENT_OR_NETWORK",
+      "ai_confidence": 0.95,
+      "ai_notes": [
+        "Page snapshot shows HTTP server overload page: 'This website is under heavy load (queue full)'.",
+        "Site network log records a 503 response on GET /product_details/1.",
+        "The locator '#quantity' timed out after 15000ms because the product details page UI elements were not loaded."
+      ],
+      "requires_human_approval": true
+    },
+    {
+      "scenario_id": "AE-12",
+      "test_title": "AE-12 N-06 quantity 25 on the details page gives a line total of unit price × 25",
+      "outcome": "failed",
+      "run_url": "https://github.com/aiman-nasir04/qa-ai-level3/actions/runs/47842243675",
+      "commit_sha": "29ebba5a7c3d8043019dd1a0f48e93ec883194bb",
+      "classification": "TEST_SCRIPT_DEFECT",
+      "leading_hypothesis": "TEST_SCRIPT_DEFECT",
+      "confidence": 0.9,
+      "status": "HYPOTHESIS_PENDING_REVIEW",
+      "severity": "critical",
+      "symptom": "Assertion failed because the expected line total in the test was hardcoded to unit price (`first.price`) instead of calculating `unit price × quantity` (`Rs. 12500`).",
+      "first_failure": "tests/ui/cart.spec.ts:69: Error: [AE-12][P0] quantity 25 and total = price × quantity",
+      "evidence": [
+        {
+          "type": "assertion",
+          "path": "tests/ui/cart.spec.ts:69",
+          "note": "Error: [AE-12][P0] quantity 25 and total = price × quantity"
+        },
+        {
+          "type": "diff",
+          "path": "tests/ui/cart.spec.ts",
+          "note": "Changed by 325172d \"test(cart): FI-01 inject wrong expected line total in AE-12\"."
+        },
+        {
+          "type": "network",
+          "path": "test-results/cart-Cart-AE-12-N-06-quant-4806b-ne-total-of-unit-price-×-25-ui/trace.zip",
+          "note": "No site 5xx or failed requests in the trace."
+        }
+      ],
+      "alternatives": [
+        {
+          "category": "PRODUCT_DEFECT",
+          "why_rejected_or_open": "The application correctly computed total price as Rs. 12500 (500 * 25). The bug is strictly in the test script assertion logic."
+        }
+      ],
+      "validation": "Update line 70 in `tests/ui/cart.spec.ts` so that `total` calculates the expected total based on unit price and quantity (or use the default helper calculation) rather than hardcoding `first.price`.",
+      "recommended_action": "Fix the expected assertion object in `tests/ui/cart.spec.ts` line 70 to expect `Rs. 12500` (or `first.price * quantity`).",
+      "owner": "test",
+      "generated_by": "ai:gemini:gemini-3.6-flash",
+      "deterministic_classification": "TEST_SCRIPT_DEFECT",
+      "ai_classification": "TEST_SCRIPT_DEFECT",
+      "ai_confidence": 0.95,
+      "ai_notes": [
+        "Error diff shows: Expected `total: 'Rs. 500'`, Received `total: 'Rs. 12500'` for a quantity of 25 at unit price Rs. 500.",
+        "Test line 70 explicitly hardcoded an incorrect expectation: `{ ...expectedLine(first, quantity), total: first.price }`.",
+        "Commit history shows deliberate test bug injection: `325172d test(cart): FI-01 inject wrong expected line total in AE-12`."
+      ],
+      "requires_human_approval": true
+    },
+    {
+      "scenario_id": "AE-08",
+      "test_title": "AE-08 N-05 an empty search falls back to the full catalogue without error",
+      "outcome": "failed",
+      "run_url": "https://github.com/aiman-nasir04/qa-ai-level3/actions/runs/47842243675",
+      "commit_sha": "29ebba5a7c3d8043019dd1a0f48e93ec883194bb",
+      "classification": "ENVIRONMENT_OR_NETWORK",
+      "leading_hypothesis": "ENVIRONMENT_OR_NETWORK",
+      "confidence": 0.8,
+      "status": "HYPOTHESIS_PENDING_REVIEW",
+      "severity": "high",
+      "symptom": "503 Service Unavailable HTTP error when requesting /products caused UI elements not to render.",
+      "first_failure": "tests/ui/catalog.spec.ts:109: Error: [AE-08][P1] full listing heading (A15)",
+      "evidence": [
+        {
+          "type": "assertion",
+          "path": "tests/ui/catalog.spec.ts:109",
+          "note": "Error: [AE-08][P1] full listing heading (A15)"
+        },
+        {
+          "type": "network",
+          "path": "test-results/catalog-Catalogue-and-sear-95bac-ull-catalogue-without-error-ui/trace.zip",
+          "note": "Site returned 503 for GET /products."
+        }
+      ],
+      "alternatives": [
+        {
+          "category": "TEST_SCRIPT_DEFECT",
+          "why_rejected_or_open": "The locator is valid, but the target page failed to load on the server side with a 503 response."
+        },
+        {
+          "category": "PRODUCT_DEFECT",
+          "why_rejected_or_open": "503 indicates an infrastructure/environment service unavailability during the test run rather than an explicit code defect introduced in application source."
+        }
+      ],
+      "validation": "Verify if the test environment or server hosting `/products` was experiencing temporary downtime or overload during the test run.",
+      "recommended_action": "Check the health of the test application server and retry the test suite once the environment is stable.",
+      "owner": "infra",
+      "generated_by": "ai:gemini:gemini-3.6-flash",
+      "deterministic_classification": "ENVIRONMENT_OR_NETWORK",
+      "ai_classification": "ENVIRONMENT_OR_NETWORK",
+      "ai_confidence": 0.95,
+      "ai_notes": [
+        "Site network log showed a 503 HTTP error: 5xx=[503 GET /products].",
+        "Playwright failed to find locator('.features_items').getByRole('heading', { level: 2 }).first() because the page failed to load due to 503 GET /products."
+      ],
+      "requires_human_approval": true
+    },
+    {
+      "scenario_id": "AE-10",
+      "test_title": "AE-10 brand filtering lists exactly the API products of each brand",
+      "outcome": "failed",
+      "run_url": "https://github.com/aiman-nasir04/qa-ai-level3/actions/runs/47842243675",
+      "commit_sha": "29ebba5a7c3d8043019dd1a0f48e93ec883194bb",
+      "classification": "ENVIRONMENT_OR_NETWORK",
+      "leading_hypothesis": "ENVIRONMENT_OR_NETWORK",
+      "confidence": 0.8,
+      "status": "HYPOTHESIS_PENDING_REVIEW",
+      "severity": "high",
+      "symptom": "Test failed with element not found timeout because backend returned HTTP 503 Service Unavailable when requesting brand products.",
+      "first_failure": "tests/ui/catalog.spec.ts:161: Error: [AE-10][P1] heading names the brand",
+      "evidence": [
+        {
+          "type": "assertion",
+          "path": "tests/ui/catalog.spec.ts:161",
+          "note": "Error: [AE-10][P1] heading names the brand"
+        },
+        {
+          "type": "network",
+          "path": "test-results/catalog-Catalogue-and-sear-b0ee0--API-products-of-each-brand-ui/trace.zip",
+          "note": "Site returned 503 for GET /brand_products/Mast%20&%20Harbour."
+        }
+      ],
+      "alternatives": [
+        {
+          "category": "PRODUCT_DEFECT",
+          "why_rejected_or_open": "503 Service Unavailable indicates backend server infrastructure or network/environment unavailability during the test run rather than an application logic code bug."
+        },
+        {
+          "category": "TEST_SCRIPT_DEFECT",
+          "why_rejected_or_open": "The test script correctly navigated and asserted on the heading text, but the request failed at the server level."
+        }
+      ],
+      "validation": "Verify if the backend service returned 503 due to transient overload or environment downtime, then rerun the test when the environment is healthy.",
+      "recommended_action": "Check application server logs for `/brand_products/Mast%20&%20Harbour` 503 errors and ensure backend test environment services are healthy before re-running.",
+      "owner": "infra",
+      "generated_by": "ai:gemini:gemini-3.6-flash",
+      "deterministic_classification": "ENVIRONMENT_OR_NETWORK",
+      "ai_classification": "ENVIRONMENT_OR_NETWORK",
+      "ai_confidence": 0.95,
+      "ai_notes": [
+        "Site network log recorded HTTP 503 error for 'GET /brand_products/Mast%20&%20Harbour'.",
+        "Locator '.features_items' heading timed out after 10000ms because the brand products page failed to load due to the server 503 response."
+      ],
+      "requires_human_approval": true
+    },
+    {
+      "scenario_id": "AE-15",
+      "test_title": "AE-15 anonymous search, quantity, cart, signup at checkout and order placement end to end",
+      "outcome": "flaky",
+      "run_url": "https://github.com/aiman-nasir04/qa-ai-level3/actions/runs/47842243675",
+      "commit_sha": "29ebba5a7c3d8043019dd1a0f48e93ec883194bb",
+      "classification": "ENVIRONMENT_OR_NETWORK",
+      "leading_hypothesis": "ENVIRONMENT_OR_NETWORK",
+      "confidence": 0.75,
+      "status": "HYPOTHESIS_PENDING_REVIEW",
+      "severity": "critical",
+      "symptom": "Cart modal failed to become visible after clicking 'Add to cart' due to a backend 503 error on GET /add_to_cart/2.",
+      "first_failure": "src/pages/ProductsPage.ts:53: TimeoutError: locator.waitFor: Timeout 15000ms exceeded.",
+      "evidence": [
+        {
+          "type": "assertion",
+          "path": "src/pages/ProductsPage.ts:53",
+          "note": "TimeoutError: locator.waitFor: Timeout 15000ms exceeded."
+        },
+        {
+          "type": "network",
+          "path": "test-results/checkout-Checkout-AE-15-an-80c66--order-placement-end-to-end-ui/trace.zip",
+          "note": "Site returned 503 for GET /add_to_cart/2."
+        },
+        {
+          "type": "retry",
+          "path": null,
+          "note": "Failed on attempt 1, passed on retry with no code or data change."
+        }
+      ],
+      "alternatives": [
+        {
+          "category": "TEST_SCRIPT_DEFECT",
+          "why_rejected_or_open": "Rejected because the click failure and modal non-visibility were caused directly by the HTTP 503 Service Unavailable response from the server when adding the product to cart, not bad locator or test script logic."
+        },
+        {
+          "category": "PRODUCT_DEFECT",
+          "why_rejected_or_open": "Rejected because 503 Service Unavailable is a transient environment error and the test passed on attempt 2 without code changes."
+        }
+      ],
+      "validation": "Verify backend web server / application logs during the time of `GET /add_to_cart/2` 503 response to ensure infrastructure stability.",
+      "recommended_action": "Investigate environment stability and potential rate limiting or server resource bottlenecks causing intermittent 503 responses.",
+      "owner": "infra",
+      "generated_by": "ai:gemini:gemini-3.6-flash",
+      "deterministic_classification": "ENVIRONMENT_OR_NETWORK",
+      "ai_classification": "ENVIRONMENT_OR_NETWORK",
+      "ai_confidence": 0.9,
+      "ai_notes": [
+        "Site network log shows a server-side error: 5xx=[503 GET /add_to_cart/2].",
+        "The test failed at ProductsPage.addToCart (ProductsPage.ts:53) waiting for `#cartModal` to be visible after clicking 'Add to cart'.",
+        "Outcome is marked as flaky (passed on retry attempt 2), indicating transient server unavailability."
+      ],
+      "requires_human_approval": true
+    },
+    {
+      "scenario_id": "AE-16",
+      "test_title": "AE-16 checkout shows delivery and billing addresses matching the registered profile",
+      "outcome": "flaky",
+      "run_url": "https://github.com/aiman-nasir04/qa-ai-level3/actions/runs/47842243675",
+      "commit_sha": "29ebba5a7c3d8043019dd1a0f48e93ec883194bb",
+      "classification": "ENVIRONMENT_OR_NETWORK",
+      "leading_hypothesis": "ENVIRONMENT_OR_NETWORK",
+      "confidence": 0.75,
+      "status": "HYPOTHESIS_PENDING_REVIEW",
+      "severity": "critical",
+      "symptom": "Account creation API returned HTTP 503 Service Unavailable with heavy load HTML page.",
+      "first_failure": "src/api/AutomationExerciseApi.ts:53: Error: POST /api/createAccount returned non-JSON (HTTP 503): <html><head><meta name='viewport' content='width=device-width, initial-scale=1'></head><body><h2>This website is under heavy load (queue full)</h2><p>We're sorry, too many people are accessing this we",
+      "evidence": [
+        {
+          "type": "assertion",
+          "path": "src/api/AutomationExerciseApi.ts:53",
+          "note": "Error: POST /api/createAccount returned non-JSON (HTTP 503): <html><head><meta name='viewport' content='width=device-width, initial-scale=1'></head><body><h2>This website is under heavy load (queue full)</h2><p>We're sorry, too many people are accessing this we"
+        },
+        {
+          "type": "network",
+          "path": "test-results/checkout-Checkout-AE-16-ch-a2caa-hing-the-registered-profile-ui/trace.zip",
+          "note": "Site returned 503 for POST /api/createAccount."
+        },
+        {
+          "type": "retry",
+          "path": null,
+          "note": "Failed on attempt 1, passed on retry with no code or data change."
+        }
+      ],
+      "alternatives": [
+        {
+          "category": "TEST_SCRIPT_DEFECT",
+          "why_rejected_or_open": "The test script correctly initiated account setup; failure is due to backend HTTP 503 server load."
+        },
+        {
+          "category": "PRODUCT_DEFECT",
+          "why_rejected_or_open": "HTTP 503 queue full is an infrastructure/environment overload issue rather than a functional bug in application code under test."
+        }
+      ],
+      "validation": "Retry the test when target environment server load subsides or verify environment availability.",
+      "recommended_action": "Re-run the test when target server load is reduced or implement retry/backoff logic for test setup API calls.",
+      "owner": "infra",
+      "generated_by": "ai:gemini:gemini-3.6-flash",
+      "deterministic_classification": "ENVIRONMENT_OR_NETWORK",
+      "ai_classification": "ENVIRONMENT_OR_NETWORK",
+      "ai_confidence": 0.95,
+      "ai_notes": [
+        "POST /api/createAccount failed with HTTP 503 status code.",
+        "Response body contains 'This website is under heavy load (queue full)'.",
+        "Site network log records 503 error on POST /api/createAccount."
+      ],
+      "requires_human_approval": true
+    }
+  ]
+}

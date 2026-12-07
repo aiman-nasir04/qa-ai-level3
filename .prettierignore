@@ -4,3 +4,5 @@ test-results/
 reports/
 blob-report/
 package-lock.json
+# Verbatim copies of CI RCA output (evidence); must stay byte-identical to the run artifacts.
+docs/rca-package/*-run-*

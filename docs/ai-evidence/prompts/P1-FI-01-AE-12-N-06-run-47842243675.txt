@@ -1,0 +1,80 @@
+# records/2 AE-12: model_call gemini:gemini-3.6-flash, latency 14297 ms, input_hash MATCH
+# sha256 4b09c80779a5af105e570fbd39ff0cbec63d33793246ecf07ada5c0e7dd29c0f
+# Rebuilt with: npm run rca:prompt -- <artifact>/reports/rca AE-12
+
+scenario: AE-12 (P0), project: ui, outcome: failed, attempts: 2
+test: AE-12 N-06 quantity 25 on the details page gives a line total of unit price × 25
+error location: tests/ui/cart.spec.ts:69
+repo files in stack: tests/ui/cart.spec.ts
+<artifact name="error">
+Error: [AE-12][P0] quantity 25 and total = price × quantity
+
+expect(received).toEqual(expected) // deep equality
+
+- Expected  - 1
++ Received  + 1
+
+  Array [
+    Object {
+      "name": "Blue Top",
+      "price": "Rs. 500",
+      "quantity": "25",
+-     "total": "Rs. 500",
++     "total": "Rs. 12500",
+    },
+  ]
+
+  67 |         const cartPage = new CartPage(page);
+  68 |         await expect(cartPage.rows, '[AE-12][P0] a single cart line').toHaveCount(1);
+> 69 |         expect(await cartPage.readLines(), `[AE-12][P0] quantity ${quantity} and total = price × quantity`).toEqual([
+     |                                                                                                             ^
+  70 |           { ...expectedLine(first, quantity), total: first.price },
+  71 |         ]);
+  72 |       },
+    at /<token>.spec.ts:69:109
+</artifact>
+site network: 5xx=[], aborted=[], failed=[], third-party failures=0
+<artifact name="page-snapshot-excerpt">
+# Page snapshot
+
+```yaml
+- generic [active] [ref=f1e1]:
+  - banner [ref=f1e2]:
+    - generic [ref=f1e5]:
+      - link [ref=f1e8] [cursor=pointer]:
+        - /url: /
+        - img "Website for automation practice" [ref=f1e9]
+      - list [ref=f1e12]:
+        - listitem [ref=f1e13]:
+          - link " Home" [ref=f1e14] [cursor=pointer]:
+            - /url: /
+            - generic [ref=f1e15]: 
+            - text: Home
+        - listitem [ref=f1e16]:
+          - link " Products" [ref=f1e17] [cursor=pointer]:
+            - /url: /products
+            - generic [ref=f1e18]: 
+            - text: Products
+        - listitem [ref=f1e19]:
+          - link " Cart" [ref=f1e20] [cursor=pointer]:
+            - /url: /view_cart
+            - generic [ref=f1e21]: 
+            - text: Cart
+        - listitem [ref=f1e22]:
+          - link " Signup / Login" [ref=f1e23] [cursor=pointer]:
+            - /url: /login
+            - generic [ref=f1e24]: 
+            - text: Signup / Login
+        - listitem [ref=f1e25]:
+          - link " Test Cases" [ref=f1e26] [cursor=pointer]:
+            - /url: /test_cases
+            - generic [ref=f1e27]: 
+            - text: Test Cases
+        - listitem…[truncated 175 chars]
+</artifact>
+changed files vs base: tests/ui/cart.spec.ts
+route interception added in: none
+<artifact name="commit-subjects">
+325172d test(cart): FI-01 inject wrong expected line total in AE-12
+</artifact>
+deterministic baseline: TEST_SCRIPT_DEFECT (confidence 0.9); symptom: An assertion received a different value from the one expected, and the test code changed in this diff.

@@ -8,11 +8,11 @@ AI Level-3 QA capstone. This repo contains a risk-based Playwright (TypeScript) 
 
 ## Status
 
-| Phase | Scope                                                                                       | State                                                                                                      |
-| ----- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| 1     | Discovery audit, framework, smoke tests, strategy/risk/traceability, skill and agent drafts | Done                                                                                                       |
-| 2     | 24 scenarios (41 tests), API suite, integration test, GitHub Actions workflow               | Done; first CI run green ([run 1](https://github.com/aiman-nasir04/qa-ai-level3/actions/runs/47337679197)) |
-| 3     | RCA tooling, fault injection, stability evidence, scorecard, defense                        | In progress: RCA tool done                                                                                 |
+| Phase | Scope                                                                                       | State                                                                                                       |
+| ----- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| 1     | Discovery audit, framework, smoke tests, strategy/risk/traceability, skill and agent drafts | Done                                                                                                        |
+| 2     | 24 scenarios (41 tests), API suite, integration test, GitHub Actions workflow               | Done; first CI run green ([run 1](https://github.com/aiman-nasir04/qa-ai-level3/actions/runs/47337679197))  |
+| 3     | RCA tooling, fault injection, stability evidence, scorecard, defense                        | RCA tool, 2 fault injections with repairs, CI stability, scorecard done; human sign-off and defense pending |
 
 ## Prerequisites
 
@@ -99,10 +99,12 @@ All accounts use generated `@example.test` addresses. Each account is tracked **
 - The public site is shared and unauthenticated. Its data and ads can change without notice (see [docs/risk-matrix.md](docs/risk-matrix.md)).
 - The APIs return HTTP 200 for most outcomes; the real result is the body's `responseCode` (see [docs/assumptions-log.md](docs/assumptions-log.md)).
 - Every page logs "Mixed Content" console errors. These are treated as known noise.
-- The site intermittently returns HTTP 5xx, including a "heavy load (queue full)" page. CI keeps one retry; remaining failures of this kind are classified as environment issues, with evidence, in [Phase 2 evidence](docs/evidence/phase2-local-run.md).
+- The site intermittently returns HTTP 5xx, including a "heavy load (queue full)" page, mostly in daytime (0 in 3 nightly runs). CI keeps one retry. By decision (assumption A22, [AI evidence](docs/ai-evidence/README.md) row 14), the tests add no 503 recovery, so the flaky rate stays honest. Remaining failures are classified `ENVIRONMENT_OR_NETWORK` with the 5xx as evidence, and the job is re-run on the same commit. Rates are in the [quality scorecard](docs/quality-scorecard.md).
+- AI RCA runs on the Gemini free tier, so it is subject to provider overloads (fallback models, 240 s budget; records without an AI verdict keep the deterministic result). The AI wording sometimes has fewer alternatives than the rules, and for site 503s it suggests checking backend logs, which the QA team cannot do (row 17). See [AI evidence, limitations](docs/ai-evidence/README.md).
 
 ## Documentation
 
+- [Architecture](docs/architecture.md)
 - [Test strategy](docs/test-strategy.md)
 - [Risk matrix](docs/risk-matrix.md)
 - [Assumptions log](docs/assumptions-log.md)
@@ -110,4 +112,8 @@ All accounts use generated `@example.test` addresses. Each account is tracked **
 - [Site audit](docs/discovery/site-audit-report.md)
 - [Phase 1 smoke stability evidence](docs/evidence/phase1-smoke-stability.md)
 - [Phase 2 full-suite evidence](docs/evidence/phase2-local-run.md)
-- [CI run evidence](docs/evidence/ci-runs.md)
+- [CI run evidence and three-run stability gate](docs/evidence/ci-runs.md)
+- Fault injections: [FI-01 script fault](docs/fault-injections/FI-01.md), [FI-02 network fault](docs/fault-injections/FI-02.md)
+- [RCA package](docs/rca-package/README.md)
+- [AI evidence: prompts, model choice, cost, decision log](docs/ai-evidence/README.md)
+- [Quality scorecard](docs/quality-scorecard.md)
