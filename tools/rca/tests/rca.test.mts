@@ -22,6 +22,7 @@ import {
   type FailureEvidence,
 } from '../collect.mts';
 import { rcaJsonSchema } from '../export-schema.mts';
+import { replayPrompts } from '../prompt.mts';
 import { detectInjection, redact } from '../sanitize.mts';
 
 const SITE = 'automationexercise.com';
@@ -194,6 +195,7 @@ describe('classify: rules and confidence rubric', () => {
     assert.ok(r.confidence >= 0.85);
     assert.match(r.symptom, /deliberately aborted/);
     assert.match(r.recommended_action, /Remove the route interception/);
+    assert.equal(r.owner, 'test');
   });
 
   it('strict-mode violation with no test change -> LOCATOR_OR_UI_CHANGE', () => {
@@ -478,6 +480,19 @@ describe('analyze: end to end with a fake model', () => {
     assert.equal(report.records[0]?.classification, 'ENVIRONMENT_OR_NETWORK');
     assert.equal(report.records[0]?.generated_by, 'ai:gemini:gemini-test');
     assert.ok(audit.some((a) => a.action === 'model_call' && a.model === 'gemini:gemini-test'));
+  });
+  it('replays the exact prompt the model was sent, matching the audit hash (rca:prompt)', async () => {
+    let sent = '';
+    const capture = (async (_url: string, init: RequestInit) => {
+      sent = (JSON.parse(String(init.body)) as { messages: { content: string }[] }).messages[1]!.content;
+      return new Response(JSON.stringify({ choices: [{ message: { content: 'not json' } }] }), { status: 200 });
+    }) as typeof fetch;
+    const { audit } = await analyze(bundle, cfg, 'r1', capture);
+    const stale = { ...audit.at(-1)!, run_id: 'older-local-run', input_hash: 'stale' };
+    const [replay] = replayPrompts(bundle, [stale, ...audit]);
+    assert.equal(replay?.prompt, sent);
+    assert.equal(replay?.sent?.action, 'fallback');
+    assert.equal(replay?.sent?.input_hash, replay?.hash);
   });
   it('spends the AI budget on the failure this change explains first, then stays on the model that answered (CI run 47807727747)', async () => {
     const mixed: Bundle = {

@@ -84,6 +84,8 @@ interface Verdict {
   validation: string;
   /** Overrides the category's default recommended action when the evidence calls for a specific one. */
   action?: string;
+  /** Overrides the category's default owner, e.g. a test-controlled network fault is fixed in test code. */
+  owner?: RcaRecord['owner'];
 }
 
 function decide(f: FailureEvidence, ctx: ClassifyContext): Verdict {
@@ -209,6 +211,7 @@ function decide(f: FailureEvidence, ctx: ClassifyContext): Verdict {
       ...(injected
         ? {
             action: `Remove the route interception added by ${citeCommits(ctx.route_interception_files, ctx)} (or keep it only on the fault-injection branch). No product change is needed.`,
+            owner: 'test' as const,
           }
         : {}),
     };
@@ -432,7 +435,7 @@ export function classify(f: FailureEvidence, ctx: ClassifyContext): RcaRecord {
     alternatives: v.alternatives,
     validation: v.validation,
     recommended_action: classification === v.category && v.action ? v.action : ACTIONS[classification],
-    owner: owner(classification),
+    owner: classification === v.category && v.owner ? v.owner : owner(classification),
     generated_by: 'deterministic',
     deterministic_classification: classification,
     ai_classification: null,

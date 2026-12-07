@@ -87,3 +87,5 @@ Every agent action is appended to `reports/rca/audit-log.jsonl`:
 ```
 
 Human decisions, such as accepting or rejecting an RCA or a patch, are recorded in `docs/ai-evidence/` (see `skills/review.md` §4).
+
+Prompts are not stored, only their `input_hash`. `npm run rca:prompt` rebuilds each prompt from `bundle.json` and checks it against the hash.

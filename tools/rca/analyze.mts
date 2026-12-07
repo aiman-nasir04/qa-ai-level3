@@ -42,6 +42,17 @@ export interface AuditEntry {
 
 const SEVERITY_ORDER = { critical: 0, high: 1, medium: 2, low: 3 } as const;
 
+/** Run-level context shared by the rules and the AI prompt (also used by rca:prompt to replay prompts). */
+export function rcaContext(bundle: Bundle) {
+  return {
+    run_url: bundle.run_url,
+    commit_sha: bundle.commit_sha,
+    changed_files: bundle.changed_files,
+    commits: bundle.commits,
+    route_interception_files: bundle.route_interception_files ?? [],
+  };
+}
+
 export async function analyze(
   bundle: Bundle,
   cfg: AiConfig | null,
@@ -52,13 +63,7 @@ export async function analyze(
   const log = (e: Omit<AuditEntry, 'ts' | 'run_id' | 'agent' | 'decision'>) =>
     audit.push({ ts: new Date().toISOString(), run_id: runId, agent: 'rca', decision: 'pending_review', ...e });
 
-  const ctx = {
-    run_url: bundle.run_url,
-    commit_sha: bundle.commit_sha,
-    changed_files: bundle.changed_files,
-    commits: bundle.commits,
-    route_interception_files: bundle.route_interception_files ?? [],
-  };
+  const ctx = rcaContext(bundle);
   const records: RcaRecord[] = bundle.failures.map((f, i) => {
     const r = classify(f, ctx);
     log({
@@ -127,15 +132,7 @@ export async function analyze(
         });
         continue;
       }
-      const evidence = buildEvidence(
-        f,
-        {
-          changed_files: bundle.changed_files,
-          commits: bundle.commits,
-          route_interception_files: ctx.route_interception_files,
-        },
-        rule,
-      );
+      const evidence = buildEvidence(f, ctx, rule);
       const injection = detectInjection(evidence);
       if (injection) {
         records[i] = {
