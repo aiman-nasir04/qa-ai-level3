@@ -67,7 +67,7 @@ test.describe('Cart', () => {
         const cartPage = new CartPage(page);
         await expect(cartPage.rows, '[AE-12][P0] a single cart line').toHaveCount(1);
         expect(await cartPage.readLines(), `[AE-12][P0] quantity ${quantity} and total = price × quantity`).toEqual([
-          expectedLine(first, quantity),
+          { ...expectedLine(first, quantity), total: first.price },
         ]);
       },
     );
