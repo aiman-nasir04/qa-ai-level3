@@ -77,9 +77,21 @@ export async function analyze(
 
   let mode: RcaReport['ai_mode'] = cfg ? 'enabled' : 'disabled';
   if (cfg) {
+    // The AI budget goes first to failures this change explains (diff evidence), then hard failures, then flaky ones.
+    const rank = (r: RcaRecord) => [
+      r.evidence.some((e) => e.type === 'diff') ? 0 : 1,
+      r.outcome === 'failed' ? 0 : 1,
+      SEVERITY_ORDER[r.severity],
+    ];
     const order = records
       .map((r, i) => i)
-      .sort((a, b) => SEVERITY_ORDER[records[a]!.severity] - SEVERITY_ORDER[records[b]!.severity]);
+      .sort((a, b) => {
+        const ra = rank(records[a]!);
+        const rb = rank(records[b]!);
+        return ra[0]! - rb[0]! || ra[1]! - rb[1]! || ra[2]! - rb[2]!;
+      });
+    const models = [cfg.model, ...cfg.fallbackModels];
+    let active = cfg;
     let calls = 0;
     // Retries and backoff must not push the RCA stage past its wall-time budget (agents/orchestrator.md section 4).
     const deadline = Date.now() + AI_WALL_TIME_MS;
@@ -162,8 +174,13 @@ export async function analyze(
         continue;
       }
       calls++;
-      const res = await callModel(cfg, evidence, fetchImpl, undefined, deadline);
+      const res = await callModel(active, evidence, fetchImpl, undefined, deadline);
       const model = `${cfg.provider}:${res.model}`;
+      // Once a fallback model answers, later calls start with it instead of the overloaded primary.
+      if (res.verdict && res.model !== active.model) {
+        const at = models.indexOf(res.model);
+        active = { ...cfg, model: res.model, fallbackModels: models.slice(at + 1) };
+      }
       if (!res.verdict) {
         mode = 'fallback';
         log({
