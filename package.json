@@ -20,6 +20,7 @@
     "rca:analyze": "node tools/rca/analyze.mts",
     "rca": "npm run rca:collect && npm run rca:analyze",
     "rca:schema": "node tools/rca/export-schema.mts",
+    "rca:prompt": "node tools/rca/prompt.mts",
     "test:rca": "node --test tools/rca/tests/*.test.mts"
   },
   "license": "UNLICENSED",

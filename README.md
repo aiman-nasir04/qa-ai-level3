@@ -45,6 +45,7 @@ Copy-Item .env.example .env   # optional; defaults work for local runs
 | `npm run rca`                                       | Collect failure evidence and classify it (RCA)  |
 | `npm run test:rca`                                  | Unit tests for the RCA tool                     |
 | `npm run rca:schema`                                | Regenerate `docs/rca-schema.json`               |
+| `npm run rca:prompt -- [dir] [AE-xx]`               | Show the exact AI prompt for each RCA record    |
 
 Filter by tag with `npx playwright test --grep "@AE-07"`.
 
@@ -66,6 +67,8 @@ See [.env.example](.env.example). Never commit `.env`.
 After every CI test run, `npm run rca` reads `reports/results.json` and the failure artifacts (trace, `error-context.md` snapshot, `git diff`), and writes one record per failed or flaky test to `reports/rca/`: `rca-report.json` (validated against [docs/rca-schema.json](docs/rca-schema.json)), `rca-report.md` (also shown in the job summary) and `audit-log.jsonl`. Each record is a hypothesis with cited evidence, ranked alternatives and a confidence score, and always needs human approval. RCA never changes the job result.
 
 Run it locally after a test run with `npm run rca`. Set `RCA_AI=off` to force the deterministic rules even when the AI variables are set. Point it at another report with `RCA_RESULTS=<path>`. The rules and rubric are in [skills/rca.md](skills/rca.md).
+
+The audit log stores only a SHA-256 hash of each AI prompt. `npm run rca:prompt -- <reports/rca folder> [AE-xx]` rebuilds the prompts from `bundle.json` and checks them against those hashes, so you can see exactly what the model was sent, for example from a downloaded CI artifact.
 
 ## Structure
 
