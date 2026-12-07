@@ -82,6 +82,8 @@ interface Verdict {
   evidence: Evidence[];
   alternatives: Alternative[];
   validation: string;
+  /** Overrides the category's default recommended action when the evidence calls for a specific one. */
+  action?: string;
 }
 
 function decide(f: FailureEvidence, ctx: ClassifyContext): Verdict {
@@ -204,6 +206,11 @@ function decide(f: FailureEvidence, ctx: ClassifyContext): Verdict {
         : flaky
           ? 'The retry passed on the same commit, consistent with a transient site fault.'
           : 'Re-run in isolation when the site is healthy; expect a pass with no code change.',
+      ...(injected
+        ? {
+            action: `Remove the route interception added by ${citeCommits(ctx.route_interception_files, ctx)} (or keep it only on the fault-injection branch). No product change is needed.`,
+          }
+        : {}),
     };
   }
 
@@ -424,7 +431,7 @@ export function classify(f: FailureEvidence, ctx: ClassifyContext): RcaRecord {
     evidence: v.evidence,
     alternatives: v.alternatives,
     validation: v.validation,
-    recommended_action: ACTIONS[classification],
+    recommended_action: classification === v.category && v.action ? v.action : ACTIONS[classification],
     owner: owner(classification),
     generated_by: 'deterministic',
     deterministic_classification: classification,

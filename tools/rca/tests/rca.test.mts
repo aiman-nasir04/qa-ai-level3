@@ -193,6 +193,7 @@ describe('classify: rules and confidence rubric', () => {
     assert.equal(r.classification, 'ENVIRONMENT_OR_NETWORK');
     assert.ok(r.confidence >= 0.85);
     assert.match(r.symptom, /deliberately aborted/);
+    assert.match(r.recommended_action, /Remove the route interception/);
   });
 
   it('strict-mode violation with no test change -> LOCATOR_OR_UI_CHANGE', () => {
@@ -477,6 +478,52 @@ describe('analyze: end to end with a fake model', () => {
     assert.equal(report.records[0]?.classification, 'ENVIRONMENT_OR_NETWORK');
     assert.equal(report.records[0]?.generated_by, 'ai:gemini:gemini-test');
     assert.ok(audit.some((a) => a.action === 'model_call' && a.model === 'gemini:gemini-test'));
+  });
+  it('spends the AI budget on the failure this change explains first, then stays on the model that answered (CI run 47807727747)', async () => {
+    const mixed: Bundle = {
+      ...bundle,
+      changed_files: ['tests/ui/cart.spec.ts'],
+      commits: [{ sha: 'f00dbabe1234', subject: 'test: inject FI-01', files: ['tests/ui/cart.spec.ts'] }],
+      failures: [
+        failure({
+          outcome: 'flaky',
+          network: realNetwork,
+          message: 'Error: toHaveURL failed',
+          file: 'ui/auth.spec.ts',
+          scenario_id: 'AE-02',
+          first_failure: { ...failure().first_failure, error_location: 'tests/ui/auth.spec.ts:9', stack_files: [] },
+        }),
+        failure({ message: MISMATCH }),
+      ],
+    };
+    const verdict = {
+      classification: 'TEST_SCRIPT_DEFECT',
+      confidence: 0.9,
+      symptom: 'Expected total changed in the test.',
+      evidence_notes: ['diff'],
+      alternatives: [],
+      validation: 'Diff.',
+      recommended_action: 'Revert the expected value.',
+      requires_human_approval: true,
+    };
+    const asked: string[] = [];
+    const fake = (async (_url: string, init: RequestInit) => {
+      const { model, messages } = JSON.parse(init.body as string);
+      asked.push(`${model}:${/AE-02/.test(messages[1].content) ? 'AE-02' : 'AE-12'}`);
+      return model === 'primary'
+        ? new Response('high demand', { status: 503 })
+        : new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(verdict) } }] }), {
+            status: 200,
+          });
+    }) as typeof fetch;
+    const realTimeout = globalThis.setTimeout;
+    globalThis.setTimeout = ((fn: () => void) => realTimeout(fn, 0)) as typeof setTimeout;
+    try {
+      await analyze(mixed, { ...cfg, model: 'primary', fallbackModels: ['backup'] }, 'r1', fake);
+    } finally {
+      globalThis.setTimeout = realTimeout;
+    }
+    assert.deepEqual(asked, ['primary:AE-12', 'primary:AE-12', 'primary:AE-12', 'backup:AE-12', 'backup:AE-02']);
   });
   it('escalates without calling the model when artifact text contains an injection attempt', async () => {
     let called = false;
