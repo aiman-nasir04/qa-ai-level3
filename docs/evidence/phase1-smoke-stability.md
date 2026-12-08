@@ -21,4 +21,4 @@ The cleanup status for runs 2 and 3 came from the `cleanup` annotations in `repo
 
 **Observation:** the slowest test was AE-02 at 14.5–19.6 s. Account creation, login and logout each make a full round trip to the public site. This is within the 90 s test timeout and needs no action.
 
-> This is local evidence only. The mandatory three-run repeatability gate will be evidenced again in CI (Phase 3), with links to the GitHub Actions runs.
+> This is local evidence only. The mandatory three-run repeatability gate is evidenced in CI in [ci-runs.md](ci-runs.md#three-run-stability-gate-assignment-section-2).
