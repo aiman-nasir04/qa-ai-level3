@@ -111,7 +111,7 @@ Every AI proposal that was challenged during the project. "AI" is the AI assista
 
 ## 7. Human sign-off
 
-| Item                                   | Reviewer | Decision | Date |
-| -------------------------------------- | -------- | -------- | ---- |
-| Review decisions for P1–P5 (section 4) |          |          |      |
-| Decision log rows 15–17 (section 5)    |          |          |      |
+| Item                                   | Reviewer         | Decision                      | Date       |
+| -------------------------------------- | ---------------- | ----------------------------- | ---------- |
+| Review decisions for P1–P5 (section 4) | Aiman Nasir (QA) | Approved: reviewed and agreed | 2026-12-08 |
+| Decision log rows 15–17 (section 5)    | Aiman Nasir (QA) | Approved: reviewed and agreed | 2026-12-08 |
