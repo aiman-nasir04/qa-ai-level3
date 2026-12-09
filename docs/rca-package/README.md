@@ -9,18 +9,22 @@ The `*-run-*` files are **verbatim copies** of `reports/rca/rca-report.md` and `
 | JSON schema             | [docs/rca-schema.json](../rca-schema.json)                                                                               | Generated from the Zod schema in `tools/rca/schema.mts` (`npm run rca:schema`); every record is validated                      |
 | Injected failure, FI-01 | [FI-01-run-47842243675.md](FI-01-run-47842243675.md) / [.json](FI-01-run-47842243675.json)                               | [Run 47842243675](https://github.com/aiman-nasir04/qa-ai-level3/actions/runs/47842243675), `test-results-47842243675-1`        |
 | Injected failure, FI-02 | [FI-02-run-47842264452.md](FI-02-run-47842264452.md) / [.json](FI-02-run-47842264452.json)                               | [Run 47842264452](https://github.com/aiman-nasir04/qa-ai-level3/actions/runs/47842264452), `test-results-47842264452-1`        |
+| Stretch, FI-03          | [FI-03-run-48281194036.md](FI-03-run-48281194036.md) / [.json](FI-03-run-48281194036.json)                               | [Run 48281194036](https://github.com/aiman-nasir04/qa-ai-level3/actions/runs/48281194036), `test-results-48281194036-1`        |
 | Normal-run summary      | [normal-run-47810484793-attempt1.md](normal-run-47810484793-attempt1.md) / [.json](normal-run-47810484793-attempt1.json) | [Run 47810484793](https://github.com/aiman-nasir04/qa-ai-level3/actions/runs/47810484793) attempt 1 (PR #4, no injected fault) |
 
-Write-ups with the before/after runs, rebuttal and human decision: [FI-01](../fault-injections/FI-01.md), [FI-02](../fault-injections/FI-02.md).
+Write-ups with the before/after runs, rebuttal and human decision: [FI-01](../fault-injections/FI-01.md), [FI-02](../fault-injections/FI-02.md), [FI-03](../fault-injections/FI-03.md) (stretch).
 
 ## Injected failures: classification, alternatives and confidence
 
-| Injection | Test       | Classification                            | Confidence (rubric / AI) | Alternatives in the record                                                    | Owner                    | Correct? |
-| --------- | ---------- | ----------------------------------------- | ------------------------ | ----------------------------------------------------------------------------- | ------------------------ | -------- |
-| FI-01     | AE-12 N-06 | `TEST_SCRIPT_DEFECT`                      | 0.90 / 0.95              | `PRODUCT_DEFECT` rejected: "the application correctly computed Rs. 12500"     | `test`                   | Yes      |
-| FI-02     | AE-08 N-04 | `ENVIRONMENT_OR_NETWORK`, test-controlled | 0.90 / 0.95              | `TEST_SCRIPT_DEFECT` open (the fault is test code); `PRODUCT_DEFECT` rejected | `infra` → `test` (PR #5) | Yes      |
+| Injection | Test       | Classification                                                   | Confidence (rubric / AI) | Alternatives in the record                                                                              | Owner                    | Correct?                             |
+| --------- | ---------- | ---------------------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------- | ------------------------ | ------------------------------------ |
+| FI-01     | AE-12 N-06 | `TEST_SCRIPT_DEFECT`                                             | 0.90 / 0.95              | `PRODUCT_DEFECT` rejected: "the application correctly computed Rs. 12500"                               | `test`                   | Yes                                  |
+| FI-02     | AE-08 N-04 | `ENVIRONMENT_OR_NETWORK`, test-controlled                        | 0.90 / 0.95              | `TEST_SCRIPT_DEFECT` open (the fault is test code); `PRODUCT_DEFECT` rejected                           | `infra` → `test` (PR #5) | Yes                                  |
+| FI-03     | AE-11      | `UNKNOWN` (rules `TEST_SCRIPT_DEFECT`, AI `TIMING_OR_FLAKINESS`) | 0.49 / 0.85              | `TEST_SCRIPT_DEFECT` (rules: "locator changed", wrong) and `TIMING_OR_FLAKINESS` (AI, right), both open | `unknown`                | No wrong claim; sent to human review |
 
-The other records in the FI-01 report (AE-11, AE-12 qty 4, AE-08 N-05, AE-10, AE-15, AE-16) and in the FI-02 report (AE-10) are site HTTP 503 failures in the same runs. All are classified `ENVIRONMENT_OR_NETWORK` with trace or snapshot evidence, and none is attributed to the injected commit.
+FI-03 is the only record where the AI and the rules disagreed. The policy lowered confidence below 0.50 and published `UNKNOWN` with both hypotheses instead of choosing one.
+
+The other records in the FI-01 report (AE-11, AE-12 qty 4, AE-08 N-05, AE-10, AE-15, AE-16), in the FI-02 report (AE-10) and in the FI-03 report (AE-03, AE-14, AE-08 N-04, AE-08 N-05) are site HTTP 503 failures in the same runs. All are classified `ENVIRONMENT_OR_NETWORK` with trace or snapshot evidence, and none is attributed to the injected commit.
 
 ## Normal-run summary (run 47810484793, attempt 1)
 

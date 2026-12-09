@@ -113,7 +113,7 @@ All accounts use generated `@example.test` addresses. Each account is tracked **
 - [Phase 1 smoke stability evidence](docs/evidence/phase1-smoke-stability.md)
 - [Phase 2 full-suite evidence](docs/evidence/phase2-local-run.md)
 - [CI run evidence and three-run stability gate](docs/evidence/ci-runs.md)
-- Fault injections: [FI-01 script fault](docs/fault-injections/FI-01.md), [FI-02 network fault](docs/fault-injections/FI-02.md)
+- Fault injections: [FI-01 script fault](docs/fault-injections/FI-01.md), [FI-02 network fault](docs/fault-injections/FI-02.md), [FI-03 flaky timing (stretch)](docs/fault-injections/FI-03.md)
 - [RCA package](docs/rca-package/README.md)
 - [AI evidence: prompts, model choice, cost, decision log](docs/ai-evidence/README.md)
 - [Quality scorecard](docs/quality-scorecard.md)

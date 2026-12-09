@@ -56,7 +56,7 @@ The RCA steps use `if: always()` and `continue-on-error`, so a broken RCA stage 
 
 ## Human control points
 
-1. **Repair:** a human reads the RCA record and its cited evidence, then writes or approves the fix ([FI-01](fault-injections/FI-01.md), [FI-02](fault-injections/FI-02.md)).
+1. **Repair:** a human reads the RCA record and its cited evidence, then writes or approves the fix ([FI-01](fault-injections/FI-01.md), [FI-02](fault-injections/FI-02.md), [FI-03](fault-injections/FI-03.md)).
 2. **AI suggestions:** each one is accepted, modified or rejected in the [AI evidence decision log](ai-evidence/README.md).
 3. **Merge:** only the repository owner merges. Fault-injection PRs are never merged.
 

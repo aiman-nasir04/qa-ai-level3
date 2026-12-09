@@ -26,20 +26,20 @@ Everything here comes from real CI artifacts (`reports/rca/` in the `test-result
 
 ## 3. Cost and latency
 
-From the audit logs of five CI runs (47807722544, 47807727747, 47810484793 attempt 1, 47842243675, 47842264452):
+From the audit logs of seven CI runs (47807722544, 47807727747, 47810484793 attempt 1, 47842243675, 47842264452, and the FI-03 runs 48281194036 and 48282424221):
 
 | Metric                      | Value                                                                                                            |
 | --------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Successful model calls      | 18 (13 `gemini-3.6-flash`, 5 `gemini-3.5-flash-lite`)                                                            |
+| Successful model calls      | 26 (20 `gemini-3.6-flash`, 5 `gemini-3.5-flash-lite`, 1 `gemini-3.8-flash`)                                      |
 | Calls given up (`fallback`) | 1 (primary returned HTTP 503 three times; deterministic record kept)                                             |
 | Records skipped             | 10 (240 s AI wall-time budget exhausted; deterministic record kept)                                              |
 | Latency                     | min 1.3 s, median 4.3 s, max 148.7 s (the provider was overloaded at the same time as the site)                  |
-| Tokens                      | 17,014 in / 6,122 out in total; about 945 in / 340 out per call                                                  |
+| Tokens                      | 24,746 in / 8,991 out in total; about 950 in / 345 out per call                                                  |
 | Cost                        | **0**: Gemini free tier. AI calls added at most the 240 s budget to a CI job; they never changed the test result |
 
 ## 4. Prompt and output pairs
 
-Each prompt file is the exact user message the model received. It was rebuilt from `bundle.json` with `npm run rca:prompt` and matches the SHA-256 `input_hash` in the run's `audit-log.jsonl` (all 10 rebuilt prompts across the checked artifacts match).
+Each prompt file is the exact user message the model received. It was rebuilt from `bundle.json` with `npm run rca:prompt` and matches the SHA-256 `input_hash` in the run's `audit-log.jsonl` (all 11 rebuilt prompts across the checked artifacts match).
 
 ### P1 — FI-01, AE-12 N-06 (script fault)
 
@@ -71,6 +71,12 @@ Each prompt file is the exact user message the model received. It was rebuilt fr
 - Output: none. The 240 s budget was spent on two flaky 503 tests first, so the deterministic record was published. That record had the right classification but the wrong action ("re-run when the site is healthy").
 - **Review:** the prompt has the **same SHA-256** as P2, so the evidence was identical and only the call order differed. **Modified** in PR #4: AI calls go to diff-explained failures first; injected routes recommend removing the interception.
 
+### P6 — FI-03, AE-11 (flaky timing, stretch)
+
+- Prompt: [P6-FI-03-AE-11-run-48281194036.txt](prompts/P6-FI-03-AE-11-run-48281194036.txt), run [48281194036](https://github.com/aiman-nasir04/qa-ai-level3/actions/runs/48281194036), `gemini-3.6-flash`, 138.3 s
+- Output: `TIMING_OR_FLAKINESS` 0.85: "Recent commit 896ec3c … introduced artificial network delays via page.route, pushing the modal display time past the 15-second timeout on initial attempt". The rules said `TEST_SCRIPT_DEFECT` 0.75 ("the locator code changed in this diff"). The record was published as `UNKNOWN` 0.49 with both hypotheses, owner `unknown`, for human review.
+- **Proposed review (pending human sign-off, section 7):** AI classification and explanation **accepted**: backed by the diff, a 5 of 5 local reproduction and a delay sweep. Rules symptom and validation **rejected**: no locator changed. See [FI-03](../fault-injections/FI-03.md).
+
 ### Other AI suggestions seen in the reports
 
 | Run, test                                               | AI suggestion                                                            | Review                                                                                                     |
@@ -100,6 +106,7 @@ Every AI proposal that was challenged during the project. "AI" is the AI assista
 | 15  | 2026-12-07 | RCA owner for injected routes         | Injected route fault owned by `infra` (from the category)                               | FI-02 run 47842264452 would route a test-code fault to the infrastructure team                                                                        | Modified (PR #5): owner `test`                                                                                     | Unit test; 37/37                                                                       |
 | 16  | 2026-12-07 | FI-01 repair wording (P1)             | Expect the observed `Rs. 12500`                                                         | Hard-coding the observed value removes the oracle and would hide a real pricing bug                                                                   | Modified: restore `expectedLine(first, quantity)` (API price × quantity)                                           | Run 47844414229: both AE-12 tests passed on the first attempt                          |
 | 17  | 2026-12-07 | RCA actions for site 503s (P3, P4)    | "Check backend/server logs", "ensure the service container is healthy"                  | The public site's backend is not accessible to the QA team                                                                                            | Rejected; the action that applies is A22 (re-run, track availability). Not yet enforced in code (see limitations)  | Re-runs of the same commit passed (47810484793, 47844414229, 47844433644, 47844475517) |
+| 18  | 2026-12-09 | FI-03 RCA record (P6)                 | Rules: `TEST_SCRIPT_DEFECT`, "the locator code changed"; AI: `TIMING_OR_FLAKINESS`      | No locator changed; the diff adds a delaying route. Local 5 of 5 flaky; the failure starts at a 12–14 s delay against the 15 s wait                   | Proposed: accept the AI hypothesis; repair removes the delay, no timeout raised (pending sign-off, section 7)      | Run 48282424221: AE-11 passed on the first attempt                                     |
 
 ## 6. Known AI limitations observed
 
@@ -107,6 +114,7 @@ Every AI proposal that was challenged during the project. "AI" is the AI assista
 - The model reports higher confidence than the rubric (0.95 against 0.90 / 0.75). The policy caps it, so this has no effect on the record.
 - For site 503s the model recommends backend actions the team cannot take (row 17). The AI wording replaces the deterministic action in the record, so a reviewer must read it critically. Possible follow-up: keep the deterministic action for `ENVIRONMENT_OR_NETWORK`.
 - Provider latency follows the provider's own load and reached 148.7 s per call during overloads. The 240 s budget and the call order (row 13) limit the impact.
+- The deterministic rules have no case for a route that **delays** a response (FI-03). They matched "element wait timed out + test code changed" and wrote a wrong locator symptom. The AI was right, and because they disagreed the record went to review as `UNKNOWN` instead of publishing the wrong text. Possible follow-up: classify "delaying route + wait timeout" as `TIMING_OR_FLAKINESS`.
 - Redaction is deliberately aggressive: CI runner paths are shown as `/<token>.spec.ts`. This is safe, and the repo-relative path is still given on the "error location" line.
 
 ## 7. Human sign-off
@@ -115,3 +123,4 @@ Every AI proposal that was challenged during the project. "AI" is the AI assista
 | -------------------------------------- | ---------------- | ----------------------------- | ---------- |
 | Review decisions for P1–P5 (section 4) | Aiman Nasir (QA) | Approved: reviewed and agreed | 2026-12-08 |
 | Decision log rows 15–17 (section 5)    | Aiman Nasir (QA) | Approved: reviewed and agreed | 2026-12-08 |
+| P6 review and decision log row 18      |                  |                               |            |
