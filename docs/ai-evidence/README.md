@@ -75,7 +75,7 @@ Each prompt file is the exact user message the model received. It was rebuilt fr
 
 - Prompt: [P6-FI-03-AE-11-run-48281194036.txt](prompts/P6-FI-03-AE-11-run-48281194036.txt), run [48281194036](https://github.com/aiman-nasir04/qa-ai-level3/actions/runs/48281194036), `gemini-3.6-flash`, 138.3 s
 - Output: `TIMING_OR_FLAKINESS` 0.85: "Recent commit 896ec3c … introduced artificial network delays via page.route, pushing the modal display time past the 15-second timeout on initial attempt". The rules said `TEST_SCRIPT_DEFECT` 0.75 ("the locator code changed in this diff"). The record was published as `UNKNOWN` 0.49 with both hypotheses, owner `unknown`, for human review.
-- **Proposed review (pending human sign-off, section 7):** AI classification and explanation **accepted**: backed by the diff, a 5 of 5 local reproduction and a delay sweep. Rules symptom and validation **rejected**: no locator changed. See [FI-03](../fault-injections/FI-03.md).
+- **Review:** AI classification and explanation **accepted**: backed by the diff, a 5 of 5 local reproduction and a delay sweep. Rules symptom and validation **rejected**: no locator changed. Repair `7ad6628` approved. See [FI-03](../fault-injections/FI-03.md).
 
 ### Other AI suggestions seen in the reports
 
@@ -106,7 +106,7 @@ Every AI proposal that was challenged during the project. "AI" is the AI assista
 | 15  | 2026-12-07 | RCA owner for injected routes         | Injected route fault owned by `infra` (from the category)                               | FI-02 run 47842264452 would route a test-code fault to the infrastructure team                                                                        | Modified (PR #5): owner `test`                                                                                     | Unit test; 37/37                                                                       |
 | 16  | 2026-12-07 | FI-01 repair wording (P1)             | Expect the observed `Rs. 12500`                                                         | Hard-coding the observed value removes the oracle and would hide a real pricing bug                                                                   | Modified: restore `expectedLine(first, quantity)` (API price × quantity)                                           | Run 47844414229: both AE-12 tests passed on the first attempt                          |
 | 17  | 2026-12-07 | RCA actions for site 503s (P3, P4)    | "Check backend/server logs", "ensure the service container is healthy"                  | The public site's backend is not accessible to the QA team                                                                                            | Rejected; the action that applies is A22 (re-run, track availability). Not yet enforced in code (see limitations)  | Re-runs of the same commit passed (47810484793, 47844414229, 47844433644, 47844475517) |
-| 18  | 2026-12-09 | FI-03 RCA record (P6)                 | Rules: `TEST_SCRIPT_DEFECT`, "the locator code changed"; AI: `TIMING_OR_FLAKINESS`      | No locator changed; the diff adds a delaying route. Local 5 of 5 flaky; the failure starts at a 12–14 s delay against the 15 s wait                   | Proposed: accept the AI hypothesis; repair removes the delay, no timeout raised (pending sign-off, section 7)      | Run 48282424221: AE-11 passed on the first attempt                                     |
+| 18  | 2026-12-09 | FI-03 RCA record (P6)                 | Rules: `TEST_SCRIPT_DEFECT`, "the locator code changed"; AI: `TIMING_OR_FLAKINESS`      | No locator changed; the diff adds a delaying route. Local 5 of 5 flaky; the failure starts at a 12–14 s delay against the 15 s wait                   | **Accepted by the human:** AI hypothesis; repair removes the delay, no timeout raised                              | Run 48282424221: AE-11 passed on the first attempt                                     |
 
 ## 6. Known AI limitations observed
 
@@ -123,4 +123,4 @@ Every AI proposal that was challenged during the project. "AI" is the AI assista
 | -------------------------------------- | ---------------- | ----------------------------- | ---------- |
 | Review decisions for P1–P5 (section 4) | Aiman Nasir (QA) | Approved: reviewed and agreed | 2026-12-08 |
 | Decision log rows 15–17 (section 5)    | Aiman Nasir (QA) | Approved: reviewed and agreed | 2026-12-08 |
-| P6 review and decision log row 18      |                  |                               |            |
+| P6 review and decision log row 18      | Aiman Nasir (QA) | Approved: reviewed and agreed | 2026-12-09 |
