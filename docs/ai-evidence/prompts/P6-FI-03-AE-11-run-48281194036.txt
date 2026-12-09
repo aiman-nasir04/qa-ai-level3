@@ -1,0 +1,74 @@
+# records/1 AE-11: model_call gemini:gemini-3.6-flash, latency 138280 ms, input_hash MATCH
+# sha256 33077eb27a2c5680758eb79d39c5786d4f3744f8f777bff92f692f3bf1faef7c
+# Rebuilt with: npm run rca:prompt -- <artifact>/reports/rca AE-11
+
+scenario: AE-11 (P0), project: ui, outcome: flaky, attempts: 2
+test: AE-11 adding two products shows exactly those products with API prices and quantity 1
+error location: src/pages/ProductsPage.ts:53
+repo files in stack: src/pages/ProductsPage.ts, tests/ui/cart.spec.ts
+<artifact name="error">
+TimeoutError: locator.waitFor: Timeout 15000ms exceeded.
+Call log:
+  - waiting for locator('#cartModal') to be visible
+    34 × locator resolved to hidden <div id="cartModal" class="modal fade">…</div>
+
+
+   at ../src/pages/ProductsPage.ts:53
+
+  51 |     await this.waitForPageScripts();
+  52 |     await this.card(productName).locator('.productinfo').getByText('Add to cart').click();
+> 53 |     await this.cartModal.root.waitFor({ state: 'visible' });
+     |                               ^
+  54 |   }
+  55 | }
+  56 |
+    at ProductsPage.addToCart (/<token>.ts:53:31)
+    at addTwoProductsAndOpenCart (/<token>.spec.ts:33:5)
+    at /<token>.spec.ts:51:24
+</artifact>
+site network: 5xx=[], aborted=[], failed=[], third-party failures=0
+<artifact name="page-snapshot-excerpt">
+# Page snapshot
+
+```yaml
+- generic [active] [ref=e1]:
+  - banner [ref=e2]:
+    - generic [ref=e5]:
+      - link [ref=e8] [cursor=pointer]:
+        - /url: /
+        - img "Website for automation practice" [ref=e9]
+      - list [ref=e12]:
+        - listitem [ref=e13]:
+          - link " Home" [ref=e14] [cursor=pointer]:
+            - /url: /
+            - generic [ref=e15]: 
+            - text: Home
+        - listitem [ref=e16]:
+          - link " Products" [ref=e17] [cursor=pointer]:
+            - /url: /products
+            - generic [ref=e18]: 
+            - text: Products
+        - listitem [ref=e19]:
+          - link " Cart" [ref=e20] [cursor=pointer]:
+            - /url: /view_cart
+            - generic [ref=e21]: 
+            - text: Cart
+        - listitem [ref=e22]:
+          - link " Signup / Login" [ref=e23] [cursor=pointer]:
+            - /url: /login
+            - generic [ref=e24]: 
+            - text: Signup / Login
+        - listitem [ref=e25]:
+          - link " Test Cases" [ref=e26] [cursor=pointer]:
+            - /url: /test_cases
+            - generic [ref=e27]: 
+            - text: Test Cases
+        - listitem [ref=e28]:
+          - link " API Testin…[truncated 127 chars]
+</artifact>
+changed files vs base: tests/ui/cart.spec.ts
+route interception added in: tests/ui/cart.spec.ts
+<artifact name="commit-subjects">
+896ec3c test(cart): FI-03 delay add-to-cart responses in AE-11 via page.route
+</artifact>
+deterministic baseline: TEST_SCRIPT_DEFECT (confidence 0.75); symptom: The expected element never appeared before the timeout. The locator code changed in this diff.
