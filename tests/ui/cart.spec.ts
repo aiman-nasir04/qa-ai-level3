@@ -40,14 +40,7 @@ test.describe('Cart', () => {
   test(
     'AE-11 adding two products shows exactly those products with API prices and quantity 1',
     { tag: ['@P0', '@AE-11', '@cart'] },
-    async ({ page }, testInfo) => {
-      // FI-03 fault injection: delay this test's add-to-cart responses (test-local route, never the real site).
-      // The first attempt is delayed beyond the 15 s cart-modal wait; the retry is not delayed.
-      const delayMs = testInfo.retry === 0 ? Number(process.env.FI03_DELAY_MS ?? 17_000) : 0;
-      await page.route(/\/add_to_cart\/\d+/, async (route) => {
-        await new Promise((resolve) => setTimeout(resolve, delayMs));
-        await route.continue().catch(() => undefined);
-      });
+    async ({ page }) => {
       const cartPage = await addTwoProductsAndOpenCart(new ProductsPage(page));
 
       await expect(page, '[AE-11][P0] cart page opens').toHaveURL(/\/view_cart$/);
